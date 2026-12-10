@@ -14,7 +14,8 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Referências | `ObjectId`: `ficha_tecnica.insumo_id`, `itens.produto_id`, `atendente.usuario_id` (o atendente guarda também uma cópia do nome) |
 | Dinheiro | No banco: `*_centavos` como inteiro. Na API: string `"22.00"` na entrada e na saída. `decimal.js` no back e no front. Campos de dinheiro: `preco`, `preco_adicional`, `custo_unitario`, `total` |
 | Migrations | `migrate-mongo` com `001-criar-colecoes`: as 4 collections e índices únicos em `usuarios.email`, `produtos.nome` e `insumos.nome`. Sem `$jsonSchema`, para manter os documentos flexíveis. Se o migrate-mongo não rodar `.ts`, usar um runner próprio (~40 linhas) |
-| Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script |
+| Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script. Os preços dos itens vêm do produto e o total é calculado por `calcularTotalCentavos` (`vendas.ts`), conferido contra os totais do SQL. Campos que eram `NULL` no SQL (`mesa`, `forma_pagamento`, `observacao`) ficam ausentes do documento. Datas no horário de Brasília (-03:00) |
+| Usuários | Sem `senha_hash`: o projeto não tem login, então o campo foi removido para não expor nada sensível nos GETs |
 | Backend | Express 5, TypeScript e o driver oficial `mongodb`. `tsx` no desenvolvimento, `tsc` → `dist/` na produção. `--env-file` no lugar do dotenv |
 | Rotas | `/api/:colecao` genérica: `POST`, `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento), `PATCH` (`$set` só nos campos enviados), `DELETE` |
 | Regra de negócio | Em `vendas`, o cliente envia `produto_id`, `quantidade`, `opcoes` (nomes) e `observacao`. A API busca os preços no banco e calcula o `total`; qualquer preço enviado pelo cliente é ignorado. Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto ou se a quantidade não é inteira positiva. PATCH sem `itens` não recalcula. Não há baixa de estoque |
@@ -44,6 +45,7 @@ restaurante-nosql/
 │   └── src/
 │       ├── server.ts          ← Express, rotas genéricas, CORS, erros
 │       ├── db.ts              ← conexão com o Mongo
+│       ├── env.ts             ← leitura das variáveis obrigatórias do .env
 │       ├── dinheiro.ts        ← conversão centavos ↔ "22.00"
 │       ├── vendas.ts          ← montagem da venda e cálculo do total
 │       ├── tipos.ts
@@ -61,7 +63,7 @@ restaurante-nosql/
 | `npm run build` | `tsc` |
 | `npm start` | `node dist/server.js` |
 | `npm run migrate` | `tsx --env-file=.env node_modules/migrate-mongo/bin/migrate-mongo.js up` (o migrate-mongo 14 carrega as migrations `.ts` sob o `tsx`; o runner próprio não foi necessário) |
-| `npm run seed` | `tsx src/seed.ts` |
+| `npm run seed` | `tsx --env-file=.env src/seed.ts` |
 
 ## Relatório (`README.md`, em português)
 
@@ -80,7 +82,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 ### Fase 1 – obrigatória
 - [x] 1. Git do repositório, `docker-compose.yml`, esqueleto do backend (`package.json`, `tsconfig`) e Mongo rodando
 - [x] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
-- [ ] 3. `seed.ts` com os dados da Unidade I
+- [x] 3. `seed.ts` com os dados da Unidade I
 - [ ] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
 - [ ] 5. Regra das `vendas` (preços do banco e cálculo do total)
 - [ ] 6. `requests.http` cobrindo todas as operações, executado contra o banco
