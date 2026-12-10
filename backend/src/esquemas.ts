@@ -1,10 +1,11 @@
 // Validação e conversão (parsing) dos dados que chegam do front, com zod.
 // Cada esquema recebe o formato da API ("22.00", ids em texto) e devolve o
 // formato do banco (centavos, ObjectId). Campos desconhecidos são descartados.
-import { ObjectId } from "mongodb";
+import { ObjectId, type Db, type Document } from "mongodb";
 import { z } from "zod";
 import { CAMPOS_DINHEIRO, FORMATO_DINHEIRO, paraCentavos } from "./dinheiro.js";
 import { ErroHttp } from "./erros.js";
+import type { UsuarioAtual } from "./identificacao.js";
 
 z.config(z.locales.pt());
 
@@ -17,7 +18,7 @@ export function ehColecao(nome: string): nome is NomeColecao {
 
 // ---------------------------------------------------------------- tipos base
 
-const texto = z.string().trim().min(1);
+export const texto = z.string().trim().min(1);
 
 export const zObjectId = z
   .string()
@@ -42,8 +43,8 @@ function comCentavos<T extends object>(objeto: T): ComCentavos<T> {
   ) as ComCentavos<T>;
 }
 
-const naoVazio = (objeto: object) => Object.keys(objeto).length > 0;
-const MSG_PATCH_VAZIO = "envie ao menos um campo para atualizar";
+export const naoVazio = (objeto: object) => Object.keys(objeto).length > 0;
+export const MSG_PATCH_VAZIO = "envie ao menos um campo para atualizar";
 
 // ---------------------------------------------------------------- usuarios
 
@@ -95,6 +96,14 @@ const camposProduto = {
 
 type Documento = Record<string, unknown>;
 
+export interface ContextoMontagem {
+  db: Db;
+  usuario: UsuarioAtual;
+  dados: Documento; // entrada já validada pelo zod
+  atual: Document | null; // documento no banco (null no POST)
+  parcial: boolean; // true no PATCH
+}
+
 export interface Definicao {
   criar: z.ZodType<Documento>; // POST e PUT: documento completo
   atualizar: z.ZodType<Documento>; // PATCH: só os campos enviados
@@ -102,10 +111,14 @@ export interface Definicao {
   preservarNoPut?: string[]; // campos do servidor mantidos quando o PUT substitui o documento
   escritaExigePrivilegio?: boolean; // POST, PUT, PATCH e DELETE só para Administrador e Gerente
   precoExigePrivilegio?: boolean; // definir ou alterar preços só para Administrador e Gerente
+  exclusaoExigePrivilegio?: boolean; // DELETE só para Administrador e Gerente
+  // Converte a entrada validada no documento a gravar, quando isso depende do banco
+  // (vendas: preços dos produtos, itens anteriores). No PATCH devolve só os campos do $set.
+  montar?: (contexto: ContextoMontagem) => Promise<Documento>;
 }
 
-// vendas: null até o passo 6, que traz a regra de preços e do total.
-export const definicoes: Record<NomeColecao, Definicao | null> = {
+// A definição de vendas fica em vendas.ts; o server.ts junta as quatro.
+export const definicoesBasicas: Record<Exclude<NomeColecao, "vendas">, Definicao> = {
   usuarios: {
     criar: z.object({ ...camposUsuario, ativo: camposUsuario.ativo.default(true) }),
     atualizar: z.object(camposUsuario).partial().refine(naoVazio, MSG_PATCH_VAZIO),
@@ -130,7 +143,6 @@ export const definicoes: Record<NomeColecao, Definicao | null> = {
       .transform(comCentavos),
     atualizar: z.object(camposProduto).partial().refine(naoVazio, MSG_PATCH_VAZIO).transform(comCentavos),
   },
-  vendas: null,
 };
 
 // ---------------------------------------------------------------- filtros

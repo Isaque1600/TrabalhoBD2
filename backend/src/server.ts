@@ -6,12 +6,15 @@ import { conectar } from "./db.js";
 import { documentoParaApi } from "./dinheiro.js";
 import { variavelObrigatoria } from "./env.js";
 import { ErroHttp, tratarErros } from "./erros.js";
-import { definicoes, ehColecao, filtroDaQuery, zObjectId, type Definicao, type NomeColecao } from "./esquemas.js";
+import { definicoesBasicas, ehColecao, filtroDaQuery, zObjectId, type Definicao, type NomeColecao } from "./esquemas.js";
 import { alteraPrecos, identificar, usuarioDa } from "./identificacao.js";
+import { definicaoVendas } from "./vendas.js";
 
 const porta = Number(variavelObrigatoria("PORT"));
 const origemPermitida = variavelObrigatoria("CORS_ORIGIN");
 const db = await conectar();
+
+const definicoes: Record<NomeColecao, Definicao> = { ...definicoesBasicas, vendas: definicaoVendas };
 
 // ---------------------------------------------------------------- auxiliares
 
@@ -27,33 +30,44 @@ function idDa(req: Request): ObjectId {
   return resultado.data;
 }
 
-function definicaoDe(nome: NomeColecao): Definicao {
-  const definicao = definicoes[nome];
-  if (!definicao) throw new ErroHttp(501, `Escrita em "${nome}" ainda não implementada`);
-  return definicao;
-}
 
 function naoEncontrado(nome: string, id: ObjectId): ErroHttp {
   return new ErroHttp(404, `Documento ${id.toHexString()} não encontrado em "${nome}"`);
 }
 
 // Administrador e Gerente podem tudo. Os demais perfis não escrevem em collections
-// restritas (usuarios) nem definem ou alteram preços (produtos, insumos).
+// restritas (usuarios), não excluem vendas e não definem nem alteram preços
+// em produtos e insumos. (Nas vendas, preço enviado por eles é ignorado em vendas.ts.)
 function verificarPrivilegio(
   req: Request,
   nome: NomeColecao,
-  definicao: Definicao | null,
+  operacao: "escrita" | "exclusao",
   novo: Document | null,
   atual: Document | null,
 ): void {
-  const usuario = usuarioDa(req);
-  if (usuario.privilegiado || !definicao) return;
+  if (usuarioDa(req).privilegiado) return;
+  const definicao = definicoes[nome];
   if (definicao.escritaExigePrivilegio) {
     throw new ErroHttp(403, `Apenas Administrador ou Gerente pode alterar "${nome}"`);
+  }
+  if (operacao === "exclusao" && definicao.exclusaoExigePrivilegio) {
+    throw new ErroHttp(403, `Apenas Administrador ou Gerente pode excluir documentos de "${nome}"`);
   }
   if (definicao.precoExigePrivilegio && novo && alteraPrecos(novo, atual)) {
     throw new ErroHttp(403, "Apenas Administrador ou Gerente pode definir ou alterar preços");
   }
+}
+
+// Entrada validada → documento a gravar (vendas consultam o banco; as demais passam direto).
+async function montar(
+  req: Request,
+  definicao: Definicao,
+  dados: Record<string, unknown>,
+  atual: Document | null,
+  parcial: boolean,
+): Promise<Document> {
+  if (!definicao.montar) return dados;
+  return definicao.montar({ db, usuario: usuarioDa(req), dados, atual, parcial });
 }
 
 // ---------------------------------------------------------------- app
@@ -82,9 +96,10 @@ app.get("/api/:colecao/:id", async (req, res) => {
 // Create
 app.post("/api/:colecao", async (req, res) => {
   const { nome, colecao } = colecaoDa(req);
-  const definicao = definicaoDe(nome);
-  const documento: Document = { ...definicao.criar.parse(req.body), ...definicao.aoCriar?.() };
-  verificarPrivilegio(req, nome, definicao, documento, null);
+  const definicao = definicoes[nome];
+  const dados = definicao.criar.parse(req.body);
+  verificarPrivilegio(req, nome, "escrita", dados, null);
+  const documento: Document = { ...(await montar(req, definicao, dados, null, false)), ...definicao.aoCriar?.() };
   await colecao.insertOne(documento); // o driver preenche documento._id
   res.status(201).json(documentoParaApi(documento));
 });
@@ -92,13 +107,14 @@ app.post("/api/:colecao", async (req, res) => {
 // Update: substitui o documento inteiro (mantém os campos gerados pelo servidor)
 app.put("/api/:colecao/:id", async (req, res) => {
   const { nome, colecao } = colecaoDa(req);
-  const definicao = definicaoDe(nome);
+  const definicao = definicoes[nome];
   const id = idDa(req);
-  const novo: Document = definicao.criar.parse(req.body);
+  const dados = definicao.criar.parse(req.body);
 
   const atual = await colecao.findOne({ _id: id });
   if (!atual) throw naoEncontrado(nome, id);
-  verificarPrivilegio(req, nome, definicao, novo, atual);
+  verificarPrivilegio(req, nome, "escrita", dados, atual);
+  const novo = await montar(req, definicao, dados, atual, false);
   for (const campo of definicao.preservarNoPut ?? []) {
     if (campo in atual) novo[campo] = atual[campo];
   }
@@ -111,13 +127,14 @@ app.put("/api/:colecao/:id", async (req, res) => {
 // Update: altera só os campos enviados ($set)
 app.patch("/api/:colecao/:id", async (req, res) => {
   const { nome, colecao } = colecaoDa(req);
-  const definicao = definicaoDe(nome);
+  const definicao = definicoes[nome];
   const id = idDa(req);
-  const campos = definicao.atualizar.parse(req.body);
+  const dados = definicao.atualizar.parse(req.body);
 
   const atual = await colecao.findOne({ _id: id });
   if (!atual) throw naoEncontrado(nome, id);
-  verificarPrivilegio(req, nome, definicao, campos, atual);
+  verificarPrivilegio(req, nome, "escrita", dados, atual);
+  const campos = await montar(req, definicao, dados, atual, true);
 
   const atualizado = await colecao.findOneAndUpdate({ _id: id }, { $set: campos }, { returnDocument: "after" });
   if (!atualizado) throw naoEncontrado(nome, id);
@@ -128,7 +145,7 @@ app.patch("/api/:colecao/:id", async (req, res) => {
 app.delete("/api/:colecao/:id", async (req, res) => {
   const { nome, colecao } = colecaoDa(req);
   const id = idDa(req);
-  verificarPrivilegio(req, nome, definicoes[nome], null, null);
+  verificarPrivilegio(req, nome, "exclusao", null, null);
   const { deletedCount } = await colecao.deleteOne({ _id: id });
   if (deletedCount === 0) throw naoEncontrado(nome, id);
   res.status(204).end();

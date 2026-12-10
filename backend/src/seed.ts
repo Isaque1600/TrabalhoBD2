@@ -286,6 +286,7 @@ async function semear(db: Db): Promise<void> {
       const opcoesDoProduto = new Map(produto.opcoes.map((o) => [o.nome, o]));
       return {
         produto_id: produto._id,
+        nome: produto.nome,
         quantidade,
         preco_centavos: produto.preco_centavos,
         opcoes: nomesOpcoes.map((nome) => buscar(opcoesDoProduto, nome, `Opção de ${nomeProduto}`)),

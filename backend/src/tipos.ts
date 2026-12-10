@@ -56,6 +56,7 @@ export type FormaPagamento = "DINHEIRO" | "DEBITO" | "CREDITO" | "PIX";
 
 export interface ItemVenda {
   produto_id: ObjectId;
+  nome: string; // cópia do nome do produto no momento da venda
   quantidade: number;
   preco_centavos: number;
   observacao?: string;
