@@ -26,8 +26,8 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Privilégios | Perfis `Administrador` e `Gerente`. Só eles podem: definir ou alterar preços em `produtos` e `insumos` (`preco`, `preco_adicional`, `custo_unitario`; criar produto ou insumo conta como definir preço), criar/editar/excluir `usuarios`, excluir `vendas` e enviar preços nas vendas. Demais perfis recebem 403 |
 | CORS | Pacote `cors`, liberando só a origem em `CORS_ORIGIN` |
 | Segredos e configuração | Credenciais e variáveis sensíveis (`MONGODB_URI`, que no Atlas leva usuário e senha, `CORS_ORIGIN`, `PORT`, `VITE_API_URL`) ficam só no `.env`, ignorado pelo git (`.env` e `.env.*`). O código lê de `process.env` / `import.meta.env` sem valor padrão embutido e encerra com mensagem clara se a variável obrigatória faltar. O `.env.example` traz os nomes e valores locais sem credencial. No deploy, as variáveis são cadastradas nos painéis do Render e do Vercel |
-| Frontend | React, Vite e TypeScript, react-router, Tailwind e shadcn/ui; axios com o hook `useColecao` (sem cache); react-hook-form com zod; toasts com sonner; AlertDialog para confirmar exclusão; Skeleton durante o carregamento |
-| Telas | Tela inicial de seleção do usuário (lista `GET /api/usuarios?ativo=true`; o id escolhido vai no cabeçalho `X-Usuario-Id` de todas as requisições). Depois: `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar mostrando o usuário atual. A ficha técnica aparece só para leitura |
+| Frontend | React, Vite e TypeScript, react-router, Tailwind v4 (plugin `@tailwindcss/vite`) e shadcn/ui (primitivos **Radix**, preset **Nova**: ícones Lucide e fonte Geist, cor base **neutral**); **só tema escuro** (`class="dark"` fixo no `<html>`, sem `next-themes`; o Toaster usa `theme="dark"`); axios com o hook `useColecao` (sem cache: busca ao montar e de novo após cada escrita); react-hook-form com zod; toasts com sonner (o interceptor do axios transforma `{ erro }` em toast e rejeita com `ErroApi`); AlertDialog para confirmar exclusão; Skeleton durante o carregamento. Sem `VITE_API_URL`, a página mostra "Configuração incompleta" |
+| Telas | Tela inicial de seleção do usuário (lista `GET /api/usuarios?ativo=true`; o id escolhido fica no **`localStorage`**, para continuar escolhido depois de fechar o navegador, e vai no cabeçalho `X-Usuario-Id` de todas as requisições). Depois: `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar mostrando o usuário atual. A ficha técnica aparece só para leitura |
 | Tipos | Escritos duas vezes, no back e no front |
 | Deploy | Render (Root Directory `backend`: build `npm install && npm run build`, start `npm start`, variáveis `MONGODB_URI` e `CORS_ORIGIN`). Vercel (Root Directory `frontend`, variável `VITE_API_URL`, `vercel.json` com rewrite para `index.html`). Migrate e seed rodados uma vez no Atlas, a partir do computador local |
 | Script mongosh | `scripts/crud.mongosh.js`: os comandos puros do MongoDB (`insertOne`, `find`, `updateOne`, `deleteOne` etc.), para atender ao entregável 4 do enunciado ("arquivo contendo os comandos") e à demonstração direta no MongoDB. A pasta `scripts/` é montada no container em `/scripts` (somente leitura, pelo `docker-compose.yml`); roda com `docker exec restaurante-mongo mongosh restaurante_db --quiet /scripts/crud.mongosh.js` ou, dentro do mongosh, `load("/scripts/crud.mongosh.js")`. O `<` pela entrada padrão foi descartado porque o mongosh ecoa o prompt a cada linha. O script cria e remove os próprios documentos de demonstração, então pode ser repetido. É JavaScript porque o mongosh só executa JS |
@@ -59,7 +59,7 @@ restaurante-nosql/
 │       └── seed.ts
 └── frontend/                  ← fase 2
     ├── vercel.json  .env.example
-    └── src/ (lib/api.ts, hooks/useColecao.ts, types.ts, layout, 5 páginas, components/ui do shadcn)
+    └── src/ (lib/api.ts, lib/env.ts, lib/usuarioAtual.ts, lib/dinheiro.ts, hooks/useColecao.ts, types.ts, layout, 5 páginas, components/ui do shadcn)
 ```
 
 ### Scripts do backend
@@ -99,6 +99,12 @@ Cada passo é mostrado e aprovado antes do seguinte.
 
 ### Fase 2
 - [ ] 10. Frontend React
+  - [x] 10.1 Scaffold: Vite, React, TypeScript, Tailwind, shadcn/ui (Radix, Nova, neutral, só escuro), react-router, `.env.example` e `vercel.json`
+  - [x] 10.2 Camada de API: `lib/api.ts` (axios, `X-Usuario-Id`, erros em toast), `lib/usuarioAtual.ts` (localStorage), `lib/dinheiro.ts`, `types.ts` e `hooks/useColecao.ts`
+  - [ ] 10.3 Tela de seleção do usuário e layout com sidebar
+  - [ ] 10.4 `/usuarios`, `/produtos` e `/insumos` (Dialog, react-hook-form + zod, AlertDialog, Skeleton, privilégios na UI)
+  - [ ] 10.5 `/vendas` e `/vendas/nova`
+  - [ ] 10.6 Validação ponta a ponta, README ("Como rodar") e cópia no vault
 - [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
 
 ## Padrões assumidos
