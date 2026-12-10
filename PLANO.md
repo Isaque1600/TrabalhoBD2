@@ -20,12 +20,14 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Rotas | `/api/:colecao` genérica: `POST` (201), `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento, mantendo `criado_em`), `PATCH` (`$set` só nos campos enviados; corpo vazio dá 400), `DELETE` (204). Só as 4 collections são aceitas |
 | Validação | **zod** no back (como no front): um esquema por collection valida e converte a entrada (`"22.00"` → centavos, ids → `ObjectId`), descarta campos desconhecidos (inclusive `_id` no corpo) e gera erros 400 em português (`z.locales.pt()`). E-mail normalizado em minúsculas; `estoque.atualizado_em` e `criado_em` são gerados pelo servidor. A saída converte `*_centavos` de volta para `"22.00"` em qualquer nível |
 | Filtros | Query string → igualdade no Mongo, com ponto para campos aninhados (`?estoque.quantidade=6`, `?itens.produto_id=...`): dinheiro (`?preco=22.00` → `preco_centavos`), ids → `ObjectId`, `true`/`false` → booleano, só dígitos → número. Chaves com `$` são recusadas (evita injeção de operadores) |
-| Regra de negócio | Em `vendas`, o cliente envia `produto_id`, `quantidade`, `opcoes` (nomes) e `observacao`. A API busca os preços no banco e calcula o `total`; qualquer preço enviado pelo cliente é ignorado. Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto ou se a quantidade não é inteira positiva. PATCH sem `itens` não recalcula. Não há baixa de estoque |
-| Erros | `{ "erro": "..." }` com status 400 (dados inválidos), 404 (collection ou documento inexistente), 409 (duplicidade, erro 11000 do Mongo) e 500 |
+| Regra de negócio | Em `vendas`, o atendente é o usuário do cabeçalho `X-Usuario-Id` (guarda `usuario_id` e cópia do nome; não muda ao editar). Cada item recebe `produto_id`, `quantidade`, `opcoes` (nomes) e `observacao`, e guarda cópia do nome do produto, o preço e os adicionais. Preços vêm do banco; o que um usuário sem privilégio enviar é ignorado; Administrador e Gerente podem enviar `preco` e `preco_adicional`. O `total` é sempre calculado pela API. **Edição** (PUT/PATCH com `itens`): item com o mesmo produto de antes mantém o preço registrado (mudar quantidade ou observação não muda o preço); item trocado por outro produto pega o preço atual; opção nova pega o preço atual, opção que já estava mantém o registrado. PATCH sem `itens` não recalcula. Regras do SQL da Unidade I: `mesa` obrigatória quando `tipo_atendimento` é `MESA`, `forma_pagamento` obrigatória quando `status` é `PAGA` (no PATCH, verificadas sobre o documento resultante). Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto, se a quantidade não é inteira positiva ou se não há itens. Não há baixa de estoque |
+| Erros | `{ "erro": "..." }` com status 400 (dados inválidos), 401 (sem `X-Usuario-Id` ou usuário inexistente), 403 (usuário inativo ou sem privilégio), 404 (collection ou documento inexistente), 409 (duplicidade, erro 11000 do Mongo) e 500 |
+| Identificação | Sem login (simplificação aceita para o trabalho acadêmico): o front envia o cabeçalho `X-Usuario-Id` com o usuário escolhido numa tela de seleção. Toda rota exige um usuário existente (senão 401) e ativo (senão 403: inativo não tem mais acesso ao sistema), exceto `GET /api/usuarios`, que a tela de seleção usa. Não é segurança real: qualquer um pode enviar o id de outro usuário |
+| Privilégios | Perfis `Administrador` e `Gerente`. Só eles podem: definir ou alterar preços em `produtos` e `insumos` (`preco`, `preco_adicional`, `custo_unitario`; criar produto ou insumo conta como definir preço), criar/editar/excluir `usuarios` e enviar preços nas vendas. Demais perfis recebem 403 |
 | CORS | Pacote `cors`, liberando só a origem em `CORS_ORIGIN` |
 | Segredos e configuração | Credenciais e variáveis sensíveis (`MONGODB_URI`, que no Atlas leva usuário e senha, `CORS_ORIGIN`, `PORT`, `VITE_API_URL`) ficam só no `.env`, ignorado pelo git (`.env` e `.env.*`). O código lê de `process.env` / `import.meta.env` sem valor padrão embutido e encerra com mensagem clara se a variável obrigatória faltar. O `.env.example` traz os nomes e valores locais sem credencial. No deploy, as variáveis são cadastradas nos painéis do Render e do Vercel |
 | Frontend | React, Vite e TypeScript, react-router, Tailwind e shadcn/ui; axios com o hook `useColecao` (sem cache); react-hook-form com zod; toasts com sonner; AlertDialog para confirmar exclusão; Skeleton durante o carregamento |
-| Telas | `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar; `/` redireciona para `/vendas`. A ficha técnica aparece só para leitura |
+| Telas | Tela inicial de seleção do usuário (lista `GET /api/usuarios?ativo=true`; o id escolhido vai no cabeçalho `X-Usuario-Id` de todas as requisições). Depois: `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar mostrando o usuário atual. A ficha técnica aparece só para leitura |
 | Tipos | Escritos duas vezes, no back e no front |
 | Deploy | Render (Root Directory `backend`: build `npm install && npm run build`, start `npm start`, variáveis `MONGODB_URI` e `CORS_ORIGIN`). Vercel (Root Directory `frontend`, variável `VITE_API_URL`, `vercel.json` com rewrite para `index.html`). Migrate e seed rodados uma vez no Atlas, a partir do computador local |
 | Script mongosh | `scripts/crud.mongosh.js`: os comandos puros do MongoDB (`insertOne`, `find`, `updateOne`, `deleteOne` etc.), para atender ao entregável 4 do enunciado ("arquivo contendo os comandos") e à demonstração direta no MongoDB. Roda com `docker exec -i restaurante-mongo mongosh restaurante_db < scripts/crud.mongosh.js`. É JavaScript porque o mongosh só executa JS |
@@ -88,14 +90,15 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
 - [x] 3. `seed.ts` com os dados da Unidade I
 - [x] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
-- [ ] 5. Regra das `vendas` (preços do banco e cálculo do total)
-- [ ] 6. `requests.http` cobrindo todas as operações, executado contra o banco
-- [ ] 7. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
-- [ ] 8. `README.md` (relatório) e a cópia no vault
+- [ ] 5. Identificação por `X-Usuario-Id` (401/403) e privilégios de Administrador e Gerente (preços de produtos e insumos, gestão de usuários)
+- [ ] 6. Regra das `vendas` (atendente do cabeçalho, preços do banco ou do privilegiado, edição preservando preços, regras do SQL, total)
+- [ ] 7. `requests.http` cobrindo todas as operações (com o cabeçalho), executado contra o banco
+- [ ] 8. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
+- [ ] 9. `README.md` (relatório) e a cópia no vault
 
 ### Fase 2
-- [ ] 9. Frontend React
-- [ ] 10. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
+- [ ] 10. Frontend React
+- [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
 
 ## Padrões assumidos
 
