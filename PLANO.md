@@ -93,7 +93,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
 - [x] 5. Identificação por `X-Usuario-Id` (401/403) e privilégios de Administrador e Gerente (preços de produtos e insumos, gestão de usuários)
 - [x] 6. Regra das `vendas` (atendente do cabeçalho, preços do banco ou do privilegiado, edição preservando preços, regras do SQL, total)
-- [ ] 7. `requests.http` cobrindo todas as operações (com o cabeçalho), executado contra o banco
+- [x] 7. `requests.http` cobrindo todas as operações (com o cabeçalho), executado contra o banco
 - [ ] 8. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
 - [ ] 9. `README.md` (relatório) e a cópia no vault
 

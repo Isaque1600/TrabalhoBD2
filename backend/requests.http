@@ -1,0 +1,445 @@
+# Requisições da API do restaurante (extensão REST Client do VS Code).
+#
+# Antes: docker compose up -d → npm run migrate → npm run seed → npm run dev
+# Rode as requisições EM ORDEM, de cima para baixo: as primeiras buscam os ids
+# (que mudam a cada seed) e as seguintes reaproveitam as respostas.
+# O título de cada requisição começa com o status HTTP esperado.
+#
+# Toda rota exige o cabeçalho X-Usuario-Id de um usuário ativo, exceto
+# GET /api/usuarios (usado pela tela de seleção de usuário do front).
+# Administrador e Gerente são privilegiados: alteram preços, usuários e excluem vendas.
+
+@api = http://localhost:3000/api
+@json = application/json
+
+@admin = {{ana.response.body.$[0]._id}}
+@gerente = {{bruno.response.body.$[0]._id}}
+@garcom = {{diego.response.body.$[0]._id}}
+
+############################################################ identificação
+
+### 200 – Tela de seleção: lista os usuários ativos (rota aberta, sem cabeçalho)
+GET {{api}}/usuarios?ativo=true
+
+### 200 – Busca a administradora (Ana)
+# @name ana
+GET {{api}}/usuarios?email=ana@restaurante.com
+
+### 200 – Busca o gerente (Bruno)
+# @name bruno
+GET {{api}}/usuarios?email=bruno@restaurante.com
+
+### 200 – Busca o garçom (Diego)
+# @name diego
+GET {{api}}/usuarios?email=diego@restaurante.com
+
+### 401 – Sem o cabeçalho X-Usuario-Id
+GET {{api}}/produtos
+
+### 401 – Cabeçalho com usuário inexistente
+GET {{api}}/produtos
+X-Usuario-Id: 000000000000000000000000
+
+############################################################ usuarios
+
+### 201 – CREATE: administradora cadastra usuário (campos extras como "senha" são descartados)
+# @name novoUsuario
+POST {{api}}/usuarios
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{
+  "nome": "Gabriela Nunes",
+  "email": "gabriela@restaurante.com",
+  "perfil": "Caixa",
+  "senha": "descartada"
+}
+
+### 200 – READ: lista com filtro (perfil Caixa)
+GET {{api}}/usuarios?perfil=Caixa
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: um usuário pelo id
+GET {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – UPDATE (PUT): gerente substitui o documento inteiro (criado_em é mantido)
+PUT {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "nome": "Gabriela Nunes Silva",
+  "email": "gabriela@restaurante.com",
+  "perfil": "Gerente",
+  "ativo": true
+}
+
+### 200 – UPDATE (PATCH): desativa o usuário (só o campo enviado muda)
+PATCH {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{ "ativo": false }
+
+### 403 – Usuário inativo não tem mais acesso ao sistema
+GET {{api}}/produtos
+X-Usuario-Id: {{novoUsuario.response.body.$._id}}
+
+### 403 – Garçom não pode alterar usuários (nem promover a si mesmo)
+PATCH {{api}}/usuarios/{{garcom}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "perfil": "Administrador" }
+
+### 409 – E-mail repetido (índice único)
+POST {{api}}/usuarios
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{ "nome": "Outra Ana", "email": "ana@restaurante.com", "perfil": "Caixa" }
+
+### 400 – Dados inválidos (mensagens de todos os campos de uma vez)
+POST {{api}}/usuarios
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{ "nome": "", "email": "sem-arroba", "ativo": "sim" }
+
+### 204 – DELETE: administradora exclui o usuário
+DELETE {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+### 404 – O usuário não existe mais
+GET {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+############################################################ insumos
+
+### 201 – CREATE: insumo com o estoque embutido (custo em reais, como texto)
+# @name novoInsumo
+POST {{api}}/insumos
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "nome": "Alface",
+  "unidade": "KG",
+  "custo_unitario": "8.50",
+  "estoque": { "quantidade": 2.5, "quantidade_minima": 1 }
+}
+
+### 200 – READ: filtro por campo de texto
+GET {{api}}/insumos?unidade=KG
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: filtro por campo aninhado (estoque.quantidade)
+GET {{api}}/insumos?estoque.quantidade=6
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: filtro por dinheiro ("55.00" vira custo_unitario_centavos = 5500)
+GET {{api}}/insumos?custo_unitario=55.00
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: um insumo pelo id
+GET {{api}}/insumos/{{novoInsumo.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – UPDATE (PATCH): garçom atualiza o estoque (não envolve preço)
+PATCH {{api}}/insumos/{{novoInsumo.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "estoque": { "quantidade": 4, "quantidade_minima": 1 } }
+
+### 403 – Garçom não pode alterar o custo
+PATCH {{api}}/insumos/{{novoInsumo.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "custo_unitario": "9.00" }
+
+### 200 – UPDATE (PUT): gerente substitui o insumo, com custo novo
+PUT {{api}}/insumos/{{novoInsumo.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "nome": "Alface americana",
+  "unidade": "KG",
+  "custo_unitario": "9.00",
+  "estoque": { "quantidade": 4, "quantidade_minima": 1.5 }
+}
+
+### 400 – Unidade fora da lista e quantidade negativa
+POST {{api}}/insumos
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{ "nome": "Caixa de ovos", "unidade": "CX", "custo_unitario": "15.00", "estoque": { "quantidade": -1, "quantidade_minima": 0 } }
+
+############################################################ produtos
+
+### 201 – CREATE: produto com arrays embutidos (opções e ficha técnica referenciando insumos)
+# @name novoProduto
+POST {{api}}/produtos
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "nome": "X-Salada",
+  "descricao": "Pão, hambúrguer 150 g, queijo e alface",
+  "categoria": "Lanches",
+  "preco": "24.90",
+  "opcoes": [
+    { "nome": "Bacon extra", "preco_adicional": "4.00" },
+    { "nome": "Sem tomate", "preco_adicional": "0.00" }
+  ],
+  "ficha_tecnica": [
+    { "insumo_id": "{{novoInsumo.response.body.$._id}}", "quantidade": 0.05 }
+  ]
+}
+
+### 200 – READ: filtro por categoria
+GET {{api}}/produtos?categoria=Pizzas
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: filtro por preço
+GET {{api}}/produtos?preco=22.00
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: filtro dentro de um array (produtos que têm a opção "Borda recheada")
+GET {{api}}/produtos?opcoes.nome=Borda%20recheada
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: um produto pelo id
+GET {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – UPDATE (PATCH): garçom muda a descrição (não envolve preço)
+PATCH {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "descricao": "Pão, hambúrguer, queijo, alface e tomate" }
+
+### 403 – Garçom não pode alterar o preço
+PATCH {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "preco": "19.90" }
+
+### 200 – UPDATE (PATCH): gerente altera o preço
+PATCH {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{ "preco": "26.00" }
+
+### 200 – UPDATE (PUT): administradora substitui o produto
+PUT {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{
+  "nome": "X-Salada",
+  "descricao": "Pão, hambúrguer 150 g, queijo, alface e tomate",
+  "categoria": "Lanches",
+  "preco": "26.00",
+  "ativo": true,
+  "opcoes": [{ "nome": "Bacon extra", "preco_adicional": "4.00" }],
+  "ficha_tecnica": [{ "insumo_id": "{{novoInsumo.response.body.$._id}}", "quantidade": 0.05 }]
+}
+
+### 409 – Nome de produto repetido
+POST {{api}}/produtos
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{ "nome": "X-Burger", "categoria": "Lanches", "preco": "22.00" }
+
+### 400 – Preço com vírgula, opção repetida e id de insumo inválido
+POST {{api}}/produtos
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{
+  "nome": "Teste",
+  "categoria": "Lanches",
+  "preco": "15,90",
+  "opcoes": [{ "nome": "A", "preco_adicional": "1.00" }, { "nome": "A", "preco_adicional": "1.00" }],
+  "ficha_tecnica": [{ "insumo_id": "xyz", "quantidade": 1 }]
+}
+
+############################################################ vendas
+
+### 200 – Busca o X-Burger para usar na venda
+# @name xburger
+GET {{api}}/produtos?nome=X-Burger
+X-Usuario-Id: {{garcom}}
+
+### 200 – Busca o Refrigerante Lata
+# @name refri
+GET {{api}}/produtos?nome=Refrigerante%20Lata
+X-Usuario-Id: {{garcom}}
+
+### 201 – CREATE: garçom registra a venda; preço e total enviados por ele são ignorados (total = 2×(22.00+4.00) + 6.50 = 58.50)
+# @name novaVenda
+POST {{api}}/vendas
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{
+  "tipo_atendimento": "MESA",
+  "mesa": 3,
+  "total": "0.01",
+  "itens": [
+    {
+      "produto_id": "{{xburger.response.body.$[0]._id}}",
+      "quantidade": 2,
+      "preco": "1.00",
+      "opcoes": ["Bacon extra"],
+      "observacao": "sem cebola"
+    },
+    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 1 }
+  ]
+}
+
+### 200 – READ: vendas pagas
+GET {{api}}/vendas?status=PAGA
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: vendas do garçom (filtro por id aninhado)
+GET {{api}}/vendas?atendente.usuario_id={{garcom}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: vendas que têm X-Burger (filtro por id dentro do array de itens)
+GET {{api}}/vendas?itens.produto_id={{xburger.response.body.$[0]._id}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – READ: uma venda pelo id
+GET {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+
+### 200 – UPDATE (PATCH): muda a quantidade e acrescenta opção; o X-Burger mantém o preço registrado (total = 3×(22.00+4.00+3.00) + 6.50 = 93.50)
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{
+  "itens": [
+    {
+      "produto_id": "{{xburger.response.body.$[0]._id}}",
+      "quantidade": 3,
+      "opcoes": ["Bacon extra", "Queijo extra"],
+      "observacao": "sem cebola"
+    },
+    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 1 }
+  ]
+}
+
+### 400 – PAGA exige forma_pagamento (regra do SQL da Unidade I)
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "status": "PAGA" }
+
+### 200 – UPDATE (PATCH): fecha a conta; sem itens, o total não é recalculado
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "status": "PAGA", "forma_pagamento": "PIX" }
+
+### 200 – UPDATE (PUT): substitui a venda; atendente e data originais são mantidos
+PUT {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "tipo_atendimento": "MESA",
+  "mesa": 4,
+  "status": "PAGA",
+  "forma_pagamento": "CREDITO",
+  "itens": [
+    { "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 3, "opcoes": ["Bacon extra", "Queijo extra"] },
+    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 2 }
+  ]
+}
+
+### 201 – CREATE: gerente pode definir preços na venda (cortesia: refrigerante a 0.00)
+# @name vendaCortesia
+POST {{api}}/vendas
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "tipo_atendimento": "BALCAO",
+  "status": "PAGA",
+  "forma_pagamento": "DINHEIRO",
+  "itens": [
+    { "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 1 },
+    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 1, "preco": "0.00" }
+  ]
+}
+
+### 400 – MESA exige o número da mesa
+POST {{api}}/vendas
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "tipo_atendimento": "MESA", "itens": [{ "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 1 }] }
+
+### 400 – Opção que não pertence ao produto e quantidade fracionada
+POST {{api}}/vendas
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{
+  "tipo_atendimento": "BALCAO",
+  "itens": [{ "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 1.5, "opcoes": ["Borda recheada"] }]
+}
+
+### 403 – Garçom não pode excluir vendas
+DELETE {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+
+### 204 – DELETE: administradora exclui a venda
+DELETE {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+### 204 – DELETE: administradora exclui a venda de cortesia
+DELETE {{api}}/vendas/{{vendaCortesia.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+############################################################ limpeza e erros gerais
+
+### 204 – DELETE: remove o produto de teste
+DELETE {{api}}/produtos/{{novoProduto.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+### 204 – DELETE: remove o insumo de teste
+DELETE {{api}}/insumos/{{novoInsumo.response.body.$._id}}
+X-Usuario-Id: {{admin}}
+
+### 404 – Collection inexistente
+GET {{api}}/mesas
+X-Usuario-Id: {{admin}}
+
+### 400 – Id mal formado
+GET {{api}}/produtos/123
+X-Usuario-Id: {{admin}}
+
+### 400 – Filtro com operador do Mongo é recusado
+GET {{api}}/usuarios?$where=1
+X-Usuario-Id: {{admin}}
+
+### 400 – Corpo que não é JSON
+POST {{api}}/usuarios
+X-Usuario-Id: {{admin}}
+Content-Type: {{json}}
+
+{ "nome":
