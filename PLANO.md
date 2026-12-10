@@ -101,10 +101,11 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [ ] 10. Frontend React
   - [x] 10.1 Scaffold: Vite, React, TypeScript, Tailwind, shadcn/ui (Radix, Nova, neutral, só escuro), react-router, `.env.example` e `vercel.json`
   - [x] 10.2 Camada de API: `lib/api.ts` (axios, `X-Usuario-Id`, erros em toast), `lib/usuarioAtual.ts` (localStorage), `lib/dinheiro.ts`, `types.ts` e `hooks/useColecao.ts`
-  - [ ] 10.3 Tela de seleção do usuário e layout com sidebar
+  - [x] 10.3 Tela de seleção do usuário e layout com sidebar
   - [ ] 10.4 `/usuarios`, `/produtos` e `/insumos` (Dialog, react-hook-form + zod, AlertDialog, Skeleton, privilégios na UI)
   - [ ] 10.5 `/vendas` e `/vendas/nova`
   - [ ] 10.6 Validação ponta a ponta, README ("Como rodar") e cópia no vault
+  - [ ] 10.7 Polimento da interface (visual da seleção, sidebar, tabelas e formulários). Até aqui o foco é só a parte funcional
 - [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
 
 ## Padrões assumidos
