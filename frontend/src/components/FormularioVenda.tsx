@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Plus, X } from 'lucide-react'
 import {
   Controller,
   useFieldArray,
@@ -12,90 +13,90 @@ import {
 import { z } from 'zod'
 import { Campo } from '@/components/Campo'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet, Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { formatarReais, lerReais, multiplicarReais, somarReais } from '@/lib/dinheiro'
-import { reaisParaCampo, zReais } from '@/lib/formulario'
+import { formatarReais, multiplicarReais, somarReais } from '@/lib/dinheiro'
 import { ROTULO_ATENDIMENTO, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
-import {
-  FORMAS_PAGAMENTO,
-  STATUS_VENDA,
-  TIPOS_ATENDIMENTO,
-  type Opcao,
-  type Produto,
-  type Venda,
-} from '@/types'
+import { FORMAS_PAGAMENTO, STATUS_VENDA, TIPOS_ATENDIMENTO, type Opcao, type Produto, type Venda } from '@/types'
 
-// Formulário de venda, usado na página /vendas/nova e no Dialog de edição.
+// Formulário de venda, usado na página /vendas/nova e no Dialog de edição de
+// uma venda que ainda não foi finalizada.
 //
-// Preços: a API é quem define. Usuário comum só escolhe produtos, quantidades e
-// opções; os preços aparecem como prévia (o registrado na venda para itens que
-// já estavam nela, o atual do produto para itens novos). Administrador e
-// Gerente podem alterar o preço do item e de cada opção, e esses valores são enviados.
+// Preços: o front só mostra; quem define é a API, com os valores do banco.
+// Nada de preço é enviado. A tela usa as mesmas regras da API para mostrar o
+// total: item que já estava na venda mantém o preço registrado; produto novo
+// (ou trocado) e adicional novo entram pelo preço atual do cadastro.
 
-const SEM_PAGAMENTO = 'nenhuma' // o Select não aceita valor vazio
+export const SEM_PAGAMENTO = 'nenhuma' // o Select não aceita valor vazio
 const INTEIRO_POSITIVO = /^[1-9]\d*$/
 
-function criarEsquema(privilegiado: boolean) {
-  const zPreco = privilegiado ? zReais : z.string()
-  return z
-    .object({
-      tipo_atendimento: z.enum(TIPOS_ATENDIMENTO, 'escolha o tipo de atendimento'),
-      mesa: z.string(),
-      status: z.enum(STATUS_VENDA),
-      forma_pagamento: z.enum([...FORMAS_PAGAMENTO, SEM_PAGAMENTO]),
-      itens: z
-        .array(
-          z.object({
-            produto_id: z.string().min(1, 'escolha o produto'),
-            nome: z.string(), // nome registrado na venda (item que já existia)
-            quantidade: z.string().regex(INTEIRO_POSITIVO, 'inteiro maior que zero'),
-            observacao: z.string(),
-            preco: zPreco,
-            opcoes: z.array(z.object({ nome: z.string(), marcada: z.boolean(), preco_adicional: zPreco })),
-          }),
-        )
-        .min(1, 'a venda precisa de ao menos um item'),
-    })
-    .superRefine((venda, ctx) => {
-      // Regras da Unidade I (a API confere de novo)
-      if (venda.tipo_atendimento === 'MESA' && !INTEIRO_POSITIVO.test(venda.mesa.trim())) {
-        ctx.addIssue({ code: 'custom', path: ['mesa'], message: 'obrigatória no atendimento em mesa' })
-      }
-      if (venda.status === 'PAGA' && venda.forma_pagamento === SEM_PAGAMENTO) {
-        ctx.addIssue({ code: 'custom', path: ['forma_pagamento'], message: 'obrigatória quando a venda está paga' })
-      }
-    })
-}
-type Valores = z.input<ReturnType<typeof criarEsquema>>
+const esquema = z
+  .object({
+    tipo_atendimento: z.enum(TIPOS_ATENDIMENTO, 'escolha o tipo de atendimento'),
+    mesa: z.string(),
+    status: z.enum(STATUS_VENDA),
+    forma_pagamento: z.enum([...FORMAS_PAGAMENTO, SEM_PAGAMENTO]),
+    itens: z
+      .array(
+        z.object({
+          produto_id: z.string().min(1, 'escolha o produto'),
+          quantidade: z.string().regex(INTEIRO_POSITIVO, 'inteiro maior que zero'),
+          observacao: z.string(),
+          opcoes: z.array(z.object({ nome: z.string() })),
+          // Só para exibir: o que estava registrado na venda (vazio em item novo)
+          nome_registrado: z.string(),
+          preco_registrado: z.string(),
+          opcoes_registradas: z.array(z.object({ nome: z.string(), preco_adicional: z.string() })),
+        }),
+      )
+      .min(1, 'a venda precisa de ao menos um item'),
+  })
+  .superRefine((venda, ctx) => {
+    // Regras da Unidade I (a API confere de novo)
+    if (venda.tipo_atendimento === 'MESA' && !INTEIRO_POSITIVO.test(venda.mesa.trim())) {
+      ctx.addIssue({ code: 'custom', path: ['mesa'], message: 'obrigatória no atendimento em mesa' })
+    }
+    if (venda.status === 'PAGA' && venda.forma_pagamento === SEM_PAGAMENTO) {
+      ctx.addIssue({ code: 'custom', path: ['forma_pagamento'], message: 'obrigatória quando a venda está paga' })
+    }
+  })
+type Valores = z.input<typeof esquema>
 type ValoresItem = Valores['itens'][number]
 
-// Opções que o item pode ter: as já registradas (marcadas, com o preço registrado)
-// e as demais do produto (desmarcadas, com o preço atual).
-function opcoesDoItem(produto: Produto | undefined, registradas: Opcao[] = []): ValoresItem['opcoes'] {
-  const lista = registradas.map((o) => ({ nome: o.nome, marcada: true, preco_adicional: reaisParaCampo(o.preco_adicional) }))
-  for (const o of produto?.opcoes ?? []) {
-    if (!lista.some((x) => x.nome === o.nome)) {
-      lista.push({ nome: o.nome, marcada: false, preco_adicional: reaisParaCampo(o.preco_adicional) })
-    }
-  }
-  return lista
+const ITEM_VAZIO: ValoresItem = {
+  produto_id: '',
+  quantidade: '1',
+  observacao: '',
+  opcoes: [],
+  nome_registrado: '',
+  preco_registrado: '',
+  opcoes_registradas: [],
 }
 
-const ITEM_VAZIO: ValoresItem = { produto_id: '', nome: '', quantidade: '1', observacao: '', preco: '', opcoes: [] }
+// Preço unitário e adicionais como a API vai calcular (registrado ou atual).
+function precoDoItem(item: ValoresItem, produto: Produto | undefined): string | null {
+  return item.preco_registrado || produto?.preco || null
+}
 
-// Subtotal de um item: quantidade × (preço + adicionais marcados); null se algum valor for inválido.
-function subtotal(item: ValoresItem | undefined): string | null {
-  if (!item) return null
-  const valores = [item.preco, ...(item.opcoes ?? []).filter((o) => o.marcada).map((o) => o.preco_adicional)].map(lerReais)
-  if (valores.some((v) => v === null) || !INTEIRO_POSITIVO.test(item.quantidade)) return null
+function precoDoAdicional(item: ValoresItem, produto: Produto | undefined, nome: string): string | null {
+  return (
+    item.opcoes_registradas.find((o) => o.nome === nome)?.preco_adicional ??
+    produto?.opcoes.find((o) => o.nome === nome)?.preco_adicional ??
+    null
+  )
+}
+
+// Subtotal: quantidade × (preço + adicionais); null enquanto o item está incompleto.
+function subtotal(item: ValoresItem | undefined, produto: Produto | undefined): string | null {
+  if (!item || !INTEIRO_POSITIVO.test(item.quantidade)) return null
+  const valores = [precoDoItem(item, produto), ...(item.opcoes ?? []).map((o) => precoDoAdicional(item, produto, o.nome))]
+  if (valores.some((v) => v === null)) return null
   return multiplicarReais(somarReais(valores as string[]), Number(item.quantidade))
 }
 
-// Corpo enviado à API (POST na criação, PUT na edição).
-function paraApi(valores: Valores, privilegiado: boolean) {
+// Corpo enviado à API (POST na criação, PUT na edição): sem nenhum preço.
+function paraApi(valores: Valores) {
   return {
     tipo_atendimento: valores.tipo_atendimento,
     ...(valores.tipo_atendimento === 'MESA' && { mesa: Number(valores.mesa) }),
@@ -104,11 +105,8 @@ function paraApi(valores: Valores, privilegiado: boolean) {
     itens: valores.itens.map((item) => ({
       produto_id: item.produto_id,
       quantidade: Number(item.quantidade),
+      opcoes: item.opcoes.map((o) => o.nome),
       ...(item.observacao.trim() && { observacao: item.observacao.trim() }),
-      ...(privilegiado && { preco: lerReais(item.preco) }),
-      opcoes: item.opcoes
-        .filter((o) => o.marcada)
-        .map((o) => (privilegiado ? { nome: o.nome, preco_adicional: lerReais(o.preco_adicional) } : o.nome)),
     })),
   }
 }
@@ -118,12 +116,10 @@ export type CorpoVenda = ReturnType<typeof paraApi>
 export function FormularioVenda({
   inicial,
   produtos,
-  privilegiado,
   aoSalvar,
 }: {
   inicial?: Venda
   produtos: Produto[]
-  privilegiado: boolean
   aoSalvar: (corpo: CorpoVenda) => Promise<void>
 }) {
   const produtoPorId = new Map(produtos.map((p) => [p._id, p]))
@@ -134,7 +130,7 @@ export function FormularioVenda({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Valores>({
-    resolver: zodResolver(criarEsquema(privilegiado)),
+    resolver: zodResolver(esquema),
     defaultValues: inicial
       ? {
           tipo_atendimento: inicial.tipo_atendimento,
@@ -143,24 +139,27 @@ export function FormularioVenda({
           forma_pagamento: inicial.forma_pagamento ?? SEM_PAGAMENTO,
           itens: inicial.itens.map((item) => ({
             produto_id: item.produto_id,
-            nome: item.nome,
             quantidade: String(item.quantidade),
             observacao: item.observacao ?? '',
-            preco: reaisParaCampo(item.preco),
-            opcoes: opcoesDoItem(produtoPorId.get(item.produto_id), item.opcoes),
+            opcoes: item.opcoes.map((o) => ({ nome: o.nome })),
+            nome_registrado: item.nome,
+            preco_registrado: item.preco,
+            opcoes_registradas: item.opcoes,
           })),
         }
       : { mesa: '', status: 'ABERTA', forma_pagamento: SEM_PAGAMENTO, itens: [ITEM_VAZIO] },
   })
   const itens = useFieldArray({ control, name: 'itens' })
   const valores = useWatch({ control })
-  const subtotais = (valores.itens ?? []).map((item) => subtotal(item as ValoresItem | undefined))
-  const total = subtotais.every((s) => s !== null) ? somarReais(subtotais as string[]) : null
+  const subtotais = (valores.itens ?? []).map((item) =>
+    subtotal(item as ValoresItem | undefined, item?.produto_id ? produtoPorId.get(item.produto_id) : undefined),
+  )
+  const total = subtotais.length > 0 && subtotais.every((s) => s !== null) ? somarReais(subtotais as string[]) : null
 
   return (
     <form
       onSubmit={handleSubmit((dados) =>
-        aoSalvar(paraApi(dados, privilegiado)).catch(() => {
+        aoSalvar(paraApi(dados)).catch(() => {
           // erro da API: o toast já apareceu e o formulário continua preenchido
         }),
       )}
@@ -193,9 +192,6 @@ export function FormularioVenda({
 
         <FieldSet>
           <FieldLegend variant="label">Itens</FieldLegend>
-          {!privilegiado && (
-            <FieldDescription>Os preços são definidos pela API; os valores abaixo são uma prévia.</FieldDescription>
-          )}
           {itens.fields.map((campo, indice) => (
             <CamposItem
               key={campo.id}
@@ -204,7 +200,6 @@ export function FormularioVenda({
               register={register}
               setValue={setValue}
               produtos={produtos}
-              privilegiado={privilegiado}
               subtotal={subtotais[indice] ?? null}
               erros={errors.itens?.[indice]}
               aoRemover={itens.fields.length > 1 ? () => itens.remove(indice) : undefined}
@@ -212,15 +207,14 @@ export function FormularioVenda({
           ))}
           <FieldError errors={[errors.itens?.root ?? errors.itens]} />
           <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => itens.append(ITEM_VAZIO)}>
+            <Plus />
             Adicionar item
           </Button>
         </FieldSet>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
           <span className="text-sm">
-            Total {privilegiado ? '' : 'estimado '}
-            <strong>{total !== null ? formatarReais(total) : '—'}</strong>
-            <span className="block text-xs text-muted-foreground">O total final é calculado pela API.</span>
+            Total da venda <strong className="ml-1 text-base">{total !== null ? formatarReais(total) : '—'}</strong>
           </span>
           <Button type="submit" disabled={isSubmitting}>
             Salvar venda
@@ -271,7 +265,6 @@ function CamposItem({
   register,
   setValue,
   produtos,
-  privilegiado,
   subtotal,
   erros,
   aoRemover,
@@ -281,17 +274,24 @@ function CamposItem({
   register: UseFormRegister<Valores>
   setValue: UseFormSetValue<Valores>
   produtos: Produto[]
-  privilegiado: boolean
   subtotal: string | null
   erros?: ErrosItem
   aoRemover?: () => void
 }) {
   const item = useWatch({ control, name: `itens.${indice}` }) ?? ITEM_VAZIO // vazio por um instante ao remover
-  const opcoes = useFieldArray({ control, name: `itens.${indice}.opcoes` })
+  const adicionais = useFieldArray({ control, name: `itens.${indice}.opcoes` })
+  const produto = produtos.find((p) => p._id === item.produto_id)
 
   // Produtos que podem ser escolhidos: os ativos e o que o item já tem (mesmo inativo ou excluído).
   const escolhiveis = produtos.filter((p) => p.ativo || p._id === item.produto_id)
-  const semCadastro = item.produto_id && !produtos.some((p) => p._id === item.produto_id)
+  const semCadastro = item.produto_id && !produto
+
+  // Adicionais que ainda podem entrar: os do produto e os já registrados no item, menos os escolhidos.
+  const escolhidos = new Set((item.opcoes ?? []).map((o) => o.nome))
+  const disponiveis: Opcao[] = [...(item.opcoes_registradas ?? []), ...(produto?.opcoes ?? [])].filter(
+    (o, i, lista) => !escolhidos.has(o.nome) && lista.findIndex((x) => x.nome === o.nome) === i,
+  )
+  const preco = precoDoItem(item, produto)
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
@@ -305,22 +305,22 @@ function CamposItem({
               <Select
                 value={field.value}
                 onValueChange={(id) => {
-                  // Produto trocado: preço atual e opções do novo produto (a API faz o mesmo)
-                  const produto = produtos.find((p) => p._id === id)
+                  // Produto trocado: entra pelo preço atual e sem adicionais (a API faz o mesmo)
                   field.onChange(id)
-                  opcoes.replace(opcoesDoItem(produto))
-                  setValue(`itens.${indice}.preco`, produto ? reaisParaCampo(produto.preco) : '')
-                  setValue(`itens.${indice}.nome`, '')
+                  adicionais.replace([])
+                  setValue(`itens.${indice}.nome_registrado`, '')
+                  setValue(`itens.${indice}.preco_registrado`, '')
+                  setValue(`itens.${indice}.opcoes_registradas`, [])
                 }}
               >
                 <SelectTrigger id={`itens.${indice}.produto_id`} className="w-full">
                   <SelectValue placeholder="Escolha o produto" />
                 </SelectTrigger>
                 <SelectContent>
-                  {semCadastro && <SelectItem value={item.produto_id}>{item.nome} (removido)</SelectItem>}
+                  {semCadastro && <SelectItem value={item.produto_id}>{item.nome_registrado} (removido)</SelectItem>}
                   {escolhiveis.map((p) => (
                     <SelectItem key={p._id} value={p._id}>
-                      {p.nome} — {formatarReais(p.preco)}
+                      {p.nome}
                       {!p.ativo && ' (inativo)'}
                     </SelectItem>
                   ))}
@@ -335,61 +335,75 @@ function CamposItem({
           <Input id={`itens.${indice}.quantidade`} inputMode="numeric" {...register(`itens.${indice}.quantidade`)} />
           <FieldError errors={[erros?.quantidade]} />
         </Field>
-        <Field data-invalid={!!erros?.preco}>
-          <FieldLabel htmlFor={`itens.${indice}.preco`}>Preço (R$)</FieldLabel>
-          <Input
-            id={`itens.${indice}.preco`}
-            inputMode="decimal"
-            readOnly={!privilegiado}
-            className="read-only:opacity-60"
-            {...register(`itens.${indice}.preco`)}
-          />
-          <FieldError errors={[erros?.preco]} />
+        <Field>
+          <FieldLabel>Preço unitário</FieldLabel>
+          <span className="flex h-8 items-center text-sm">{preco ? formatarReais(preco) : '—'}</span>
         </Field>
       </div>
 
-      {opcoes.fields.length > 0 && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {opcoes.fields.map((opcao, j) => (
-            <div key={opcao.id} className="flex items-center gap-2">
-              <Controller
-                control={control}
-                name={`itens.${indice}.opcoes.${j}.marcada`}
-                render={({ field }) => (
-                  <Checkbox
-                    id={`itens.${indice}.opcoes.${j}`}
-                    checked={field.value}
-                    onCheckedChange={(marcado) => field.onChange(marcado === true)}
-                  />
-                )}
-              />
-              <FieldLabel htmlFor={`itens.${indice}.opcoes.${j}`} className="font-normal">
-                {opcao.nome}
-              </FieldLabel>
-              {privilegiado ? (
-                <Input
-                  aria-label={`Preço adicional de ${opcao.nome} (R$)`}
-                  inputMode="decimal"
-                  className="h-7 w-20"
-                  aria-invalid={!!erros?.opcoes?.[j]?.preco_adicional}
-                  {...register(`itens.${indice}.opcoes.${j}.preco_adicional`)}
-                />
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  +{formatarReais(lerReais(item.opcoes?.[j]?.preco_adicional ?? '') ?? '0')}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Adicionais: escolhidos num select e listados com opção de remover */}
+      <div className="space-y-2">
+        <Select
+          value=""
+          disabled={disponiveis.length === 0}
+          onValueChange={(nome) => adicionais.append({ nome })}
+        >
+          <SelectTrigger className="w-full sm:w-72" aria-label="Adicionar adicional">
+            <SelectValue
+              placeholder={
+                !item.produto_id
+                  ? 'Escolha o produto para ver os adicionais'
+                  : disponiveis.length === 0
+                    ? 'Sem adicionais disponíveis'
+                    : 'Adicionar adicional'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {disponiveis.map((o) => (
+              <SelectItem key={o.nome} value={o.nome}>
+                {o.nome} (+{formatarReais(precoDoAdicional(item, produto, o.nome) ?? o.preco_adicional)})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {adicionais.fields.length > 0 && (
+          <ul className="space-y-1">
+            {adicionais.fields.map((adicional, j) => {
+              const precoAdicional = precoDoAdicional(item, produto, adicional.nome)
+              return (
+                <li key={adicional.id} className="flex items-center gap-2 rounded-md bg-muted/50 py-1 pr-1 pl-3 text-sm">
+                  <span className="flex-1">{adicional.nome}</span>
+                  <span className="text-muted-foreground">+{precoAdicional ? formatarReais(precoAdicional) : '—'}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remover ${adicional.nome}`}
+                    onClick={() => adicionais.remove(j)}
+                  >
+                    <X />
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-        <Input className="min-w-48 flex-1" placeholder="Observação" aria-label="Observação" {...register(`itens.${indice}.observacao`)} />
-        <span className="ml-auto w-28 shrink-0 text-right text-sm font-medium">{subtotal !== null ? formatarReais(subtotal) : '—'}</span>
+        <Input
+          className="min-w-48 flex-1"
+          placeholder="Observação"
+          aria-label="Observação"
+          {...register(`itens.${indice}.observacao`)}
+        />
+        <span className="ml-auto w-28 shrink-0 text-right text-sm font-medium">
+          {subtotal !== null ? formatarReais(subtotal) : '—'}
+        </span>
         {aoRemover && (
           <Button type="button" variant="ghost" size="sm" onClick={aoRemover}>
-            Remover
+            Remover item
           </Button>
         )}
       </div>

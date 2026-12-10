@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react'
+import { CircleCheck, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { BadgeStatus } from '@/components/Badges'
 import { Cabecalho } from '@/components/Cabecalho'
 import { ConfirmarExclusao } from '@/components/ConfirmarExclusao'
 import { FormularioVenda, type CorpoVenda } from '@/components/FormularioVenda'
+import { FormularioVendaFinalizada, type CorpoVendaFinalizada } from '@/components/FormularioVendaFinalizada'
 import { LinhasCarregando } from '@/components/LinhasCarregando'
 import { LinhaVazia } from '@/components/LinhaVazia'
 import { Button } from '@/components/ui/button'
@@ -16,17 +17,18 @@ import { useColecao } from '@/hooks/useColecao'
 import { useUsuario } from '@/lib/contextoUsuario'
 import { formatarReais } from '@/lib/dinheiro'
 import { formatarDataHora } from '@/lib/formatacao'
-import { descreverAtendimento, descreverItem, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
+import { descreverAtendimento, descreverItem, estaFinalizada, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
 import { STATUS_VENDA, type StatusVenda, type Venda } from '@/types'
 
 const TODOS = 'todos' // o Select não aceita valor vazio
 
 // Vendas: todos podem registrar e editar; excluir só Administrador e Gerente.
+// Venda finalizada (Entregue, Paga ou Cancelada) só muda status e pagamento.
 export function Vendas() {
   const { privilegiado } = useUsuario()
   const [status, setStatus] = useState<StatusVenda | typeof TODOS>(TODOS)
   // Filtro feito pela API: GET /api/vendas?status=ABERTA
-  const { dados: vendas, carregando, substituir, excluir } = useColecao(
+  const { dados: vendas, carregando, substituir, atualizar, excluir } = useColecao(
     'vendas',
     status === TODOS ? undefined : { status },
   )
@@ -40,6 +42,13 @@ export function Vendas() {
     if (!editando) return
     const atualizada = await substituir(editando._id, corpo) // PUT: mantém atendente e data
     toast.success(`Venda atualizada: ${formatarReais(atualizada.total)}`)
+    setEditando(null)
+  }
+
+  async function salvarFinalizada(corpo: CorpoVendaFinalizada) {
+    if (!editando) return
+    await atualizar(editando._id, corpo) // PATCH: só status e forma de pagamento
+    toast.success('Venda atualizada')
     setEditando(null)
   }
 
@@ -115,8 +124,8 @@ export function Vendas() {
                 <TableCell className="text-right font-medium">{formatarReais(venda.total)}</TableCell>
                 <TableCell className="space-x-2 text-right whitespace-nowrap">
                   <Button variant="outline" size="sm" onClick={() => setEditando(venda)}>
-                    <Pencil />
-                    Editar
+                    {estaFinalizada(venda) ? <CircleCheck /> : <Pencil />}
+                    {estaFinalizada(venda) ? 'Status' : 'Editar'}
                   </Button>
                   {privilegiado && (
                     <ConfirmarExclusao
@@ -134,17 +143,22 @@ export function Vendas() {
       <Dialog open={editando !== null} onOpenChange={(aberto) => !aberto && setEditando(null)}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Editar venda</DialogTitle>
+            <DialogTitle>{editando && estaFinalizada(editando) ? 'Venda finalizada' : 'Editar venda'}</DialogTitle>
             {editando && (
               <DialogDescription>
-                {formatarDataHora(editando.data_venda)} · atendente {editando.atendente.nome}. Itens que continuam com o
-                mesmo produto mantêm o preço registrado.
+                {formatarDataHora(editando.data_venda)} · atendente {editando.atendente.nome}.{' '}
+                {estaFinalizada(editando)
+                  ? 'Os itens não podem mais mudar; só o status e a forma de pagamento.'
+                  : 'Itens que continuam com o mesmo produto mantêm o preço registrado.'}
               </DialogDescription>
             )}
           </DialogHeader>
-          {editando && (
-            <FormularioVenda inicial={editando} produtos={produtos} privilegiado={privilegiado} aoSalvar={salvar} />
-          )}
+          {editando &&
+            (estaFinalizada(editando) ? (
+              <FormularioVendaFinalizada venda={editando} aoSalvar={salvarFinalizada} />
+            ) : (
+              <FormularioVenda inicial={editando} produtos={produtos} aoSalvar={salvar} />
+            ))}
         </DialogContent>
       </Dialog>
     </div>

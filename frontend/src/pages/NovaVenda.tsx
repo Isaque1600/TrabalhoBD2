@@ -12,7 +12,7 @@ import type { Venda } from '@/types'
 // Registro de uma venda. O atendente é o usuário atual (a API usa o X-Usuario-Id)
 // e a data é a do momento do registro.
 export function NovaVenda() {
-  const { usuario, privilegiado } = useUsuario()
+  const { usuario } = useUsuario()
   const { dados: produtos, carregando } = useColecao('produtos')
   const navegar = useNavigate()
 
@@ -28,7 +28,7 @@ export function NovaVenda() {
       {carregando ? (
         <Skeleton className="h-64 w-full" />
       ) : (
-        <FormularioVenda produtos={produtos} privilegiado={privilegiado} aoSalvar={salvar} />
+        <FormularioVenda produtos={produtos} aoSalvar={salvar} />
       )}
     </div>
   )

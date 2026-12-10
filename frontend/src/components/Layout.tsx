@@ -20,6 +20,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useUsuario } from '@/lib/contextoUsuario'
+import { cn } from '@/lib/utils'
 
 interface Link {
   para: string
@@ -47,6 +48,11 @@ const GRUPOS: { titulo: string; links: Link[] }[] = [
 ]
 
 const TODOS_OS_LINKS = GRUPOS.flatMap((g) => g.links)
+
+// Blocos do topo e do rodapé: com a sidebar recolhida, o texto some e o ícone fica centralizado.
+const BLOCO_RECOLHIVEL =
+  'flex h-12 items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
+const SOME_RECOLHIDA = 'group-data-[collapsible=icon]:hidden'
 
 // Sidebar (recolhível no desktop, gaveta no celular) e a página atual no <Outlet />.
 export function Layout() {
@@ -78,19 +84,16 @@ function MenuLateral() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="pointer-events-none">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <UtensilsCrossed className="size-4" />
-              </span>
-              <span className="leading-tight">
-                <span className="block font-semibold">Restaurante</span>
-                <span className="block text-xs text-muted-foreground">CRUD com MongoDB</span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {/* Recolhida: só o ícone, centralizado */}
+        <div className={BLOCO_RECOLHIVEL}>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <UtensilsCrossed className="size-4" />
+          </span>
+          <span className={cn('leading-tight', SOME_RECOLHIDA)}>
+            <span className="block font-semibold">Restaurante</span>
+            <span className="block text-xs text-muted-foreground">CRUD com MongoDB</span>
+          </span>
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -122,13 +125,13 @@ function MenuLateral() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="pointer-events-none">
+            <div className={BLOCO_RECOLHIVEL} title={`${usuario.nome} (${usuario.perfil})`}>
               <IconePerfil perfil={usuario.perfil} className="size-8" />
-              <span className="min-w-0 leading-tight">
+              <span className={cn('min-w-0 leading-tight', SOME_RECOLHIDA)}>
                 <span className="block truncate font-medium">{usuario.nome}</span>
                 <span className="block truncate text-xs text-muted-foreground">{usuario.perfil}</span>
               </span>
-            </SidebarMenuButton>
+            </div>
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Trocar usuário" onClick={sair}>
