@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { Cabecalho } from '@/components/Cabecalho'
 import { FormularioVenda, type CorpoVenda } from '@/components/FormularioVenda'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useColecao } from '@/hooks/useColecao'
@@ -23,10 +24,7 @@ export function NovaVenda() {
 
   return (
     <div className="max-w-4xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Nova venda</h1>
-        <p className="text-sm text-muted-foreground">Atendente: {usuario.nome}</p>
-      </div>
+      <Cabecalho titulo="Nova venda" descricao={`Atendente: ${usuario.nome}. A data é a do momento do registro.`} />
       {carregando ? (
         <Skeleton className="h-64 w-full" />
       ) : (

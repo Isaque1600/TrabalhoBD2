@@ -1,23 +1,35 @@
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
+import { BadgeStatus } from '@/components/Badges'
+import { Cabecalho } from '@/components/Cabecalho'
 import { ConfirmarExclusao } from '@/components/ConfirmarExclusao'
 import { FormularioVenda, type CorpoVenda } from '@/components/FormularioVenda'
 import { LinhasCarregando } from '@/components/LinhasCarregando'
+import { LinhaVazia } from '@/components/LinhaVazia'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useColecao } from '@/hooks/useColecao'
 import { useUsuario } from '@/lib/contextoUsuario'
 import { formatarReais } from '@/lib/dinheiro'
 import { formatarDataHora } from '@/lib/formatacao'
 import { descreverAtendimento, descreverItem, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
-import type { Venda } from '@/types'
+import { STATUS_VENDA, type StatusVenda, type Venda } from '@/types'
+
+const TODOS = 'todos' // o Select não aceita valor vazio
 
 // Vendas: todos podem registrar e editar; excluir só Administrador e Gerente.
 export function Vendas() {
   const { privilegiado } = useUsuario()
-  const { dados: vendas, carregando, substituir, excluir } = useColecao('vendas')
+  const [status, setStatus] = useState<StatusVenda | typeof TODOS>(TODOS)
+  // Filtro feito pela API: GET /api/vendas?status=ABERTA
+  const { dados: vendas, carregando, substituir, excluir } = useColecao(
+    'vendas',
+    status === TODOS ? undefined : { status },
+  )
   const { dados: produtos } = useColecao('produtos')
   const [editando, setEditando] = useState<Venda | null>(null)
 
@@ -38,12 +50,27 @@ export function Vendas() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Vendas</h1>
+      <Cabecalho titulo="Vendas" descricao="Pedidos registrados, dos mais recentes aos mais antigos.">
+        <Select value={status} onValueChange={(valor) => setStatus(valor as typeof status)}>
+          <SelectTrigger className="w-44" aria-label="Filtrar por status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TODOS}>Todos os status</SelectItem>
+            {STATUS_VENDA.map((s) => (
+              <SelectItem key={s} value={s}>
+                {ROTULO_STATUS[s]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button asChild>
-          <Link to="/vendas/nova">Nova venda</Link>
+          <Link to="/vendas/nova">
+            <Plus />
+            Nova venda
+          </Link>
         </Button>
-      </div>
+      </Cabecalho>
 
       <Table>
         <TableHeader>
@@ -61,13 +88,22 @@ export function Vendas() {
         <TableBody>
           {carregando ? (
             <LinhasCarregando colunas={8} />
+          ) : ordenadas.length === 0 ? (
+            <LinhaVazia
+              colunas={8}
+              mensagem={
+                status === TODOS ? 'Nenhuma venda registrada.' : `Nenhuma venda com status "${ROTULO_STATUS[status]}".`
+              }
+            />
           ) : (
             ordenadas.map((venda) => (
               <TableRow key={venda._id}>
                 <TableCell className="whitespace-nowrap">{formatarDataHora(venda.data_venda)}</TableCell>
                 <TableCell>{venda.atendente.nome}</TableCell>
                 <TableCell>{descreverAtendimento(venda)}</TableCell>
-                <TableCell>{ROTULO_STATUS[venda.status]}</TableCell>
+                <TableCell>
+                  <BadgeStatus status={venda.status} />
+                </TableCell>
                 <TableCell>{venda.forma_pagamento ? ROTULO_PAGAMENTO[venda.forma_pagamento] : '—'}</TableCell>
                 <TableCell className="text-xs whitespace-normal">
                   {venda.itens.map((item, i) => (
@@ -76,9 +112,10 @@ export function Vendas() {
                     </span>
                   ))}
                 </TableCell>
-                <TableCell className="text-right">{formatarReais(venda.total)}</TableCell>
+                <TableCell className="text-right font-medium">{formatarReais(venda.total)}</TableCell>
                 <TableCell className="space-x-2 text-right whitespace-nowrap">
                   <Button variant="outline" size="sm" onClick={() => setEditando(venda)}>
+                    <Pencil />
                     Editar
                   </Button>
                   {privilegiado && (

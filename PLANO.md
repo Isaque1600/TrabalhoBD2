@@ -105,7 +105,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
   - [x] 10.4 `/usuarios`, `/produtos` e `/insumos` (Dialog, react-hook-form + zod, AlertDialog, Skeleton, privilégios na UI)
   - [x] 10.5 `/vendas` e `/vendas/nova`
   - [x] 10.6 Validação ponta a ponta, README ("Como rodar") e cópia no vault
-  - [ ] 10.7 Polimento da interface (visual da seleção, sidebar, tabelas e formulários). Até aqui o foco é só a parte funcional
+  - [x] 10.7 Polimento da interface (visual da seleção, sidebar, tabelas e formulários). Até aqui o foco é só a parte funcional
 - [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
 
 ## Padrões assumidos

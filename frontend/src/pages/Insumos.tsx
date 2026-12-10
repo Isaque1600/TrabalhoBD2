@@ -1,11 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { BadgeEstoqueBaixo } from '@/components/Badges'
+import { Cabecalho } from '@/components/Cabecalho'
 import { Campo } from '@/components/Campo'
 import { ConfirmarExclusao } from '@/components/ConfirmarExclusao'
 import { LinhasCarregando } from '@/components/LinhasCarregando'
+import { LinhaVazia } from '@/components/LinhaVazia'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FieldDescription, FieldGroup } from '@/components/ui/field'
@@ -37,6 +41,7 @@ export function Insumos() {
   const { privilegiado } = useUsuario()
   const { dados: insumos, carregando, criar, atualizar, excluir } = useColecao('insumos')
   const [editando, setEditando] = useState<Insumo | 'novo' | null>(null)
+  const baixos = insumos.filter(estoqueBaixo).length
 
   async function salvar(valores: Valores) {
     const corpo = {
@@ -66,10 +71,17 @@ export function Insumos() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Insumos</h1>
-        {privilegiado && <Button onClick={() => setEditando('novo')}>Novo insumo</Button>}
-      </div>
+      <Cabecalho
+        titulo="Insumos"
+        descricao={`Ingredientes, custos e estoque.${baixos > 0 ? ` ${baixos} com estoque baixo.` : ''}`}
+      >
+        {privilegiado && (
+          <Button onClick={() => setEditando('novo')}>
+            <Plus />
+            Novo insumo
+          </Button>
+        )}
+      </Cabecalho>
 
       <Table>
         <TableHeader>
@@ -86,20 +98,25 @@ export function Insumos() {
         <TableBody>
           {carregando ? (
             <LinhasCarregando colunas={7} />
+          ) : insumos.length === 0 ? (
+            <LinhaVazia colunas={7} mensagem="Nenhum insumo cadastrado." />
           ) : (
             insumos.map((insumo) => (
               <TableRow key={insumo._id}>
-                <TableCell>{insumo.nome}</TableCell>
+                <TableCell className="font-medium">{insumo.nome}</TableCell>
                 <TableCell>{insumo.unidade}</TableCell>
                 <TableCell className="text-right">{formatarReais(insumo.custo_unitario)}</TableCell>
                 <TableCell className="text-right">
-                  {estoqueBaixo(insumo) && <span className="mr-2 text-xs text-destructive">estoque baixo</span>}
-                  {formatarNumero(insumo.estoque.quantidade)}
+                  <div className="flex items-center justify-end gap-2">
+                    {estoqueBaixo(insumo) && <BadgeEstoqueBaixo />}
+                    {formatarNumero(insumo.estoque.quantidade)}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right">{formatarNumero(insumo.estoque.quantidade_minima)}</TableCell>
-                <TableCell>{formatarDataHora(insumo.estoque.atualizado_em)}</TableCell>
+                <TableCell className="text-muted-foreground">{formatarDataHora(insumo.estoque.atualizado_em)}</TableCell>
                 <TableCell className="space-x-2 text-right">
                   <Button variant="outline" size="sm" onClick={() => setEditando(insumo)}>
+                    <Pencil />
                     Editar
                   </Button>
                   <ConfirmarExclusao descricao={`Excluir o insumo ${insumo.nome}?`} aoConfirmar={() => remover(insumo)} />

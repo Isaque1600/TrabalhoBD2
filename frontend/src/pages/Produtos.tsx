@@ -1,11 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ClipboardList, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { BadgeAtivo } from '@/components/Badges'
+import { Cabecalho } from '@/components/Cabecalho'
 import { Campo } from '@/components/Campo'
 import { ConfirmarExclusao } from '@/components/ConfirmarExclusao'
 import { LinhasCarregando } from '@/components/LinhasCarregando'
+import { LinhaVazia } from '@/components/LinhaVazia'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -73,10 +78,14 @@ export function Produtos() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Produtos</h1>
-        {privilegiado && <Button onClick={() => setEditando('novo')}>Novo produto</Button>}
-      </div>
+      <Cabecalho titulo="Produtos" descricao="Cardápio, opções e ficha técnica.">
+        {privilegiado && (
+          <Button onClick={() => setEditando('novo')}>
+            <Plus />
+            Novo produto
+          </Button>
+        )}
+      </Cabecalho>
 
       <Table>
         <TableHeader>
@@ -92,26 +101,39 @@ export function Produtos() {
         <TableBody>
           {carregando ? (
             <LinhasCarregando colunas={6} />
+          ) : produtos.length === 0 ? (
+            <LinhaVazia colunas={6} mensagem="Nenhum produto cadastrado." />
           ) : (
             produtos.map((produto) => (
               <TableRow key={produto._id}>
                 <TableCell>
-                  <span className="block">{produto.nome}</span>
+                  <span className="block font-medium">{produto.nome}</span>
                   {produto.descricao && (
                     <span className="block text-xs text-muted-foreground">{produto.descricao}</span>
                   )}
                 </TableCell>
                 <TableCell>{produto.categoria}</TableCell>
                 <TableCell className="text-right">{formatarReais(produto.preco)}</TableCell>
-                <TableCell className="text-xs">
-                  {produto.opcoes.map((o) => `${o.nome} (+${formatarReais(o.preco_adicional)})`).join(', ') || '—'}
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {produto.opcoes.length === 0 && <span className="text-muted-foreground">—</span>}
+                    {produto.opcoes.map((o) => (
+                      <Badge key={o.nome} variant="outline">
+                        {o.nome} +{formatarReais(o.preco_adicional)}
+                      </Badge>
+                    ))}
+                  </div>
                 </TableCell>
-                <TableCell>{produto.ativo ? 'Sim' : 'Não'}</TableCell>
+                <TableCell>
+                  <BadgeAtivo ativo={produto.ativo} />
+                </TableCell>
                 <TableCell className="space-x-2 text-right whitespace-nowrap">
                   <Button variant="outline" size="sm" onClick={() => setFichaDe(produto)}>
+                    <ClipboardList />
                     Ficha técnica
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setEditando(produto)}>
+                    <Pencil />
                     Editar
                   </Button>
                   <ConfirmarExclusao descricao={`Excluir o produto ${produto.nome}?`} aoConfirmar={() => remover(produto)} />

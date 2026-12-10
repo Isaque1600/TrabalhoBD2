@@ -1,51 +1,144 @@
-import { NavLink, Outlet } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { ArrowLeftRight, CirclePlus, Package, Receipt, UtensilsCrossed, Users, type LucideIcon } from 'lucide-react'
+import { matchPath, NavLink, Outlet, useLocation } from 'react-router'
+import { IconePerfil } from '@/components/IconePerfil'
+import { Separator } from '@/components/ui/separator'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { useUsuario } from '@/lib/contextoUsuario'
-import { cn } from '@/lib/utils'
 
-const LINKS = [
-  { para: '/vendas', rotulo: 'Vendas', exato: true },
-  { para: '/vendas/nova', rotulo: 'Nova venda', exato: true },
-  { para: '/produtos', rotulo: 'Produtos' },
-  { para: '/insumos', rotulo: 'Insumos' },
-  { para: '/usuarios', rotulo: 'Usuários' },
+interface Link {
+  para: string
+  rotulo: string
+  icone: LucideIcon
+  exato?: boolean
+}
+
+const GRUPOS: { titulo: string; links: Link[] }[] = [
+  {
+    titulo: 'Atendimento',
+    links: [
+      { para: '/vendas', rotulo: 'Vendas', icone: Receipt, exato: true },
+      { para: '/vendas/nova', rotulo: 'Nova venda', icone: CirclePlus, exato: true },
+    ],
+  },
+  {
+    titulo: 'Cadastros',
+    links: [
+      { para: '/produtos', rotulo: 'Produtos', icone: UtensilsCrossed },
+      { para: '/insumos', rotulo: 'Insumos', icone: Package },
+      { para: '/usuarios', rotulo: 'Usuários', icone: Users },
+    ],
+  },
 ]
 
-// Sidebar com a navegação e o usuário atual; as páginas aparecem no <Outlet />.
+const TODOS_OS_LINKS = GRUPOS.flatMap((g) => g.links)
+
+// Sidebar (recolhível no desktop, gaveta no celular) e a página atual no <Outlet />.
 export function Layout() {
-  const { usuario, sair } = useUsuario()
+  const { pathname } = useLocation()
+  const atual = TODOS_OS_LINKS.find((l) => matchPath({ path: l.para, end: l.exato ?? false }, pathname))
 
   return (
-    <div className="flex min-h-svh">
-      <aside className="flex w-56 shrink-0 flex-col gap-4 border-r p-4">
-        <span className="font-semibold">Restaurante</span>
-        <nav className="flex flex-col gap-1">
-          {LINKS.map(({ para, rotulo, exato }) => (
-            <NavLink
-              key={para}
-              to={para}
-              end={exato}
-              className={({ isActive }) =>
-                cn('rounded-md px-2 py-1 text-sm hover:bg-accent', isActive && 'bg-accent font-medium')
-              }
-            >
-              {rotulo}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="mt-auto space-y-2 border-t pt-4 text-sm">
-          <div>
-            <span className="block font-medium">{usuario.nome}</span>
-            <span className="block text-xs text-muted-foreground">{usuario.perfil}</span>
-          </div>
-          <Button variant="outline" size="sm" className="w-full" onClick={sair}>
-            Trocar usuário
-          </Button>
+    <SidebarProvider>
+      <MenuLateral />
+      <SidebarInset>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+          <span className="text-sm text-muted-foreground">{atual?.rotulo}</span>
+        </header>
+        <div className="flex-1 p-4 md:p-6">
+          <Outlet />
         </div>
-      </aside>
-      <main className="min-w-0 flex-1 p-6">
-        <Outlet />
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}
+
+function MenuLateral() {
+  const { usuario, sair } = useUsuario()
+  const { pathname } = useLocation()
+  const { setOpenMobile } = useSidebar()
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" className="pointer-events-none">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <UtensilsCrossed className="size-4" />
+              </span>
+              <span className="leading-tight">
+                <span className="block font-semibold">Restaurante</span>
+                <span className="block text-xs text-muted-foreground">CRUD com MongoDB</span>
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        {GRUPOS.map((grupo) => (
+          <SidebarGroup key={grupo.titulo}>
+            <SidebarGroupLabel>{grupo.titulo}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {grupo.links.map(({ para, rotulo, icone: Icone, exato }) => (
+                  <SidebarMenuItem key={para}>
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={rotulo}
+                      isActive={!!matchPath({ path: para, end: exato ?? false }, pathname)}
+                    >
+                      <NavLink to={para} end={exato} onClick={() => setOpenMobile(false)}>
+                        <Icone />
+                        <span>{rotulo}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" className="pointer-events-none">
+              <IconePerfil perfil={usuario.perfil} className="size-8" />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate font-medium">{usuario.nome}</span>
+                <span className="block truncate text-xs text-muted-foreground">{usuario.perfil}</span>
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Trocar usuário" onClick={sair}>
+              <ArrowLeftRight />
+              <span>Trocar usuário</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
   )
 }

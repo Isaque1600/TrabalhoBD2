@@ -1,11 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { BadgeAtivo } from '@/components/Badges'
+import { Cabecalho } from '@/components/Cabecalho'
 import { Campo } from '@/components/Campo'
 import { ConfirmarExclusao } from '@/components/ConfirmarExclusao'
+import { IconePerfil } from '@/components/IconePerfil'
 import { LinhasCarregando } from '@/components/LinhasCarregando'
+import { LinhaVazia } from '@/components/LinhaVazia'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -54,10 +59,14 @@ export function Usuarios() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Usuários</h1>
-        {privilegiado && <Button onClick={() => setEditando('novo')}>Novo usuário</Button>}
-      </div>
+      <Cabecalho titulo="Usuários" descricao="Equipe com acesso ao sistema.">
+        {privilegiado && (
+          <Button onClick={() => setEditando('novo')}>
+            <Plus />
+            Novo usuário
+          </Button>
+        )}
+      </Cabecalho>
 
       <Table>
         <TableHeader>
@@ -72,16 +81,26 @@ export function Usuarios() {
         <TableBody>
           {carregando ? (
             <LinhasCarregando colunas={privilegiado ? 5 : 4} />
+          ) : usuarios.length === 0 ? (
+            <LinhaVazia colunas={privilegiado ? 5 : 4} mensagem="Nenhum usuário cadastrado." />
           ) : (
             usuarios.map((usuario) => (
               <TableRow key={usuario._id}>
-                <TableCell>{usuario.nome}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <IconePerfil perfil={usuario.perfil} className="size-8" />
+                    <span className="font-medium">{usuario.nome}</span>
+                  </div>
+                </TableCell>
                 <TableCell>{usuario.email}</TableCell>
                 <TableCell>{usuario.perfil}</TableCell>
-                <TableCell>{usuario.ativo ? 'Sim' : 'Não'}</TableCell>
+                <TableCell>
+                  <BadgeAtivo ativo={usuario.ativo} />
+                </TableCell>
                 {privilegiado && (
                   <TableCell className="space-x-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => setEditando(usuario)}>
+                      <Pencil />
                       Editar
                     </Button>
                     <ConfirmarExclusao

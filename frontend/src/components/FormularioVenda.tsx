@@ -216,7 +216,7 @@ export function FormularioVenda({
           </Button>
         </FieldSet>
 
-        <div className="flex items-center justify-between border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
           <span className="text-sm">
             Total {privilegiado ? '' : 'estimado '}
             <strong>{total !== null ? formatarReais(total) : '—'}</strong>
@@ -295,8 +295,8 @@ function CamposItem({
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
-      <div className="grid grid-cols-[1fr_6rem_8rem] items-start gap-2">
-        <Field data-invalid={!!erros?.produto_id}>
+      <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[1fr_6rem_8rem]">
+        <Field data-invalid={!!erros?.produto_id} className="col-span-2 sm:col-span-1">
           <FieldLabel htmlFor={`itens.${indice}.produto_id`}>Produto</FieldLabel>
           <Controller
             control={control}
@@ -384,9 +384,9 @@ function CamposItem({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        <Input placeholder="Observação" aria-label="Observação" {...register(`itens.${indice}.observacao`)} />
-        <span className="w-28 shrink-0 text-right text-sm">{subtotal !== null ? formatarReais(subtotal) : '—'}</span>
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <Input className="min-w-48 flex-1" placeholder="Observação" aria-label="Observação" {...register(`itens.${indice}.observacao`)} />
+        <span className="ml-auto w-28 shrink-0 text-right text-sm font-medium">{subtotal !== null ? formatarReais(subtotal) : '—'}</span>
         {aoRemover && (
           <Button type="button" variant="ghost" size="sm" onClick={aoRemover}>
             Remover

@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import {
   AlertDialog,
@@ -33,6 +34,7 @@ export function ConfirmarExclusao({ descricao, aoConfirmar }: { descricao: strin
     <AlertDialog open={aberto} onOpenChange={setAberto}>
       <AlertDialogTrigger asChild>
         <Button variant="destructive" size="sm">
+          <Trash2 />
           Excluir
         </Button>
       </AlertDialogTrigger>
