@@ -80,6 +80,9 @@ Fluxo: `POST /api/vendas` → `routes/index.ts` → `middlewares/identificacao.t
 | `npm start` | `node dist/server.js` |
 | `npm run migrate` | `tsx --env-file=.env node_modules/migrate-mongo/bin/migrate-mongo.js up` (o migrate-mongo 14 carrega as migrations `.ts` sob o `tsx`; o runner próprio não foi necessário) |
 | `npm run seed` | `tsx --env-file=.env src/scripts/seed.ts` |
+| `npm run migrate:atlas` e `npm run seed:atlas` | os mesmos comandos com `--env-file=.env.atlas`: rodam uma vez contra o Atlas a partir do computador local (o `.env.atlas` só tem `MONGODB_URI` e é ignorado pelo git) |
+
+`engines.node` é `24.x`, a mesma versão usada no desenvolvimento, para o Render usar o mesmo Node. O `npm start` não lê `.env`: em produção as variáveis vêm do painel do Render.
 
 ## Relatório (`README.md`, em português)
 
@@ -116,7 +119,13 @@ Cada passo é mostrado e aprovado antes do seguinte.
   - [x] 10.6 Validação ponta a ponta, README ("Como rodar") e cópia no vault
   - [x] 10.7 Polimento da interface (visual da seleção, sidebar, tabelas e formulários). Até aqui o foco é só a parte funcional
   - [x] 10.8 Refatoração do backend em camadas (routes, controller, service, repository, schemas, middlewares, utils), sem mudar o comportamento. Validar com `tsc`, `requests.http` (64/64), script do mongosh e o front; atualizar README (seção 5.2 e árvore do repositório), PLANO e a cópia no vault; um commit `refactor:`
-- [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
+- [ ] 11. Deploy: Atlas, Render e Vercel
+  - [x] 11.1 Backend pronto para produção: `npm run build` e `npm start` testados (64/64 na API compilada), `engines.node` fixado e scripts `migrate:atlas` e `seed:atlas`
+  - [ ] 11.2 Push para o GitHub (`Isaque1600/TrabalhoBD2`, público, já criado e vazio); exige confirmação e a decisão sobre o e-mail dos commits
+  - [ ] 11.3 Atlas M0 (o usuário cria cluster, usuário do banco e acesso `0.0.0.0/0`, e grava a URI em `backend/.env.atlas`); rodar `migrate:atlas` e `seed:atlas`
+  - [ ] 11.4 Render (Web Service, Root Directory `backend`, variáveis `MONGODB_URI` e `CORS_ORIGIN`)
+  - [ ] 11.5 Vercel (Root Directory `frontend`, variável `VITE_API_URL`) e ajuste do `CORS_ORIGIN` no Render
+  - [ ] 11.6 Validar o `requests.http` contra a produção e preencher a seção 6 do README e a cópia no vault
 
 ## Padrões assumidos
 

@@ -8,7 +8,12 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migrate": "tsx --env-file=.env node_modules/migrate-mongo/bin/migrate-mongo.js up",
-    "seed": "tsx --env-file=.env src/scripts/seed.ts"
+    "migrate:atlas": "tsx --env-file=.env.atlas node_modules/migrate-mongo/bin/migrate-mongo.js up",
+    "seed": "tsx --env-file=.env src/scripts/seed.ts",
+    "seed:atlas": "tsx --env-file=.env.atlas src/scripts/seed.ts"
+  },
+  "engines": {
+    "node": "24.x"
   },
   "dependencies": {
     "cors": "^2.8.6",
