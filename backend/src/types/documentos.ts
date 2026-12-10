@@ -74,3 +74,12 @@ export interface Venda {
   itens: ItemVenda[];
   total_centavos: number;
 }
+
+// Usuário identificado pelo cabeçalho X-Usuario-Id (middlewares/identificacao.ts).
+// Não é um documento do banco: é o que as camadas recebem sobre quem fez a requisição.
+export interface UsuarioAtual {
+  _id: ObjectId;
+  nome: string;
+  perfil: string;
+  privilegiado: boolean;
+}

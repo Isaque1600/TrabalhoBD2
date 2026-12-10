@@ -298,7 +298,7 @@ As operações foram implementadas de duas formas: pela **API REST** (`backend/r
 
 ### 4.1 Pela API
 
-Uma única família de rotas atende as 4 collections:
+As 4 collections respondem às mesmas rotas:
 
 | Operação | Rota | Resposta |
 |---|---|---|
@@ -309,7 +309,7 @@ Uma única família de rotas atende as 4 collections:
 | Update (parcial) | `PATCH /api/:colecao/:id` | 200 e o documento atualizado |
 | Delete | `DELETE /api/:colecao/:id` | 204 |
 
-`:colecao` aceita `usuarios`, `produtos`, `insumos` e `vendas`. Qualquer outro nome responde 404. Toda requisição leva o cabeçalho `X-Usuario-Id` com o id de um usuário ativo (ver 5.5).
+`:colecao` aceita `usuarios`, `produtos`, `insumos` e `vendas`. Qualquer outro nome responde 404 (`Rota não encontrada`). Toda requisição leva o cabeçalho `X-Usuario-Id` com o id de um usuário ativo (ver 5.5).
 
 **Na API, o dinheiro é texto com duas casas** (`"22.00"`), tanto na entrada quanto na saída. A API converte esse texto de e para os centavos gravados no banco.
 
@@ -474,9 +474,22 @@ db.vendas.updateOne(
 
 No banco, os valores monetários são **inteiros em centavos** (`preco_centavos: 2200`). Números de ponto flutuante não representam valores como 0,29 com exatidão: `0.29 * 100` dá `28.999999999999996`. Com inteiros, as somas do total são exatas. Na API, o valor circula como texto com duas casas (`"22.00"`), e a conversão é feita com a biblioteca `decimal.js`. Assim, o front nunca trabalha com centavos crus nem com ponto flutuante.
 
-### 5.2 Rotas genéricas
+### 5.2 Backend em camadas
 
-Como as 4 collections têm as mesmas operações, uma única família de rotas (`/api/:colecao`) atende todas. O que muda de uma collection para outra fica em uma **definição** por collection: o esquema de validação, os campos gerados pelo servidor e as regras de privilégio. Isso evita repetir o CRUD quatro vezes e deixa claro que cada coleção é apenas um conjunto de documentos.
+O backend é dividido em camadas, e cada uma tem uma responsabilidade só:
+
+| Camada | Pasta | Responsabilidade |
+|---|---|---|
+| Rotas | `routes/` | ligam cada caminho e método HTTP a uma ação do controller; há um arquivo por collection, e o `index.ts` junta os quatro sob `/api` |
+| Controller | `controllers/` | lê a requisição (id, corpo, filtros e usuário), chama o service e responde com o status e o JSON no formato da API |
+| Service | `services/` | regras de negócio: valida a entrada com zod, verifica os privilégios e monta o documento a gravar |
+| Repository | `repositories/` | a única camada que fala com o MongoDB (`find`, `insertOne`, `findOneAndUpdate`…) |
+
+Em volta delas ficam os **schemas** (validação com zod), os **middlewares** (identificação do usuário e tratamento de erros) e os **utils** (conexão, variáveis de ambiente, dinheiro, privilégios). O `server.ts` só configura o Express e liga o router.
+
+Um `POST /api/vendas` percorre: `routes/index.ts` → `middlewares/identificacao.ts` → `routes/vendas.routes.ts` → `controllers/crud.controller.ts` → `services/vendas.service.ts` → `repositories/vendas.repository.ts` → MongoDB.
+
+Como as 4 collections tratam o HTTP do mesmo jeito, existe **um único controller genérico**, e o CRUD comum fica numa **base** (`crud.service.ts` e `base.repository.ts`). Cada collection tem o próprio service, que informa o esquema, os campos gerados pelo servidor e as regras de privilégio. Só as vendas acrescentam uma regra própria: o `vendas.service.ts` busca os preços no banco e calcula o total. Assim, o CRUD não se repete quatro vezes, e o que é específico de cada collection fica num lugar fácil de achar.
 
 ### 5.3 PUT e PATCH
 
@@ -559,7 +572,7 @@ Está previsto: o banco no **MongoDB Atlas** (camada gratuita M0), a API no **Re
 | 4.2 Explicar as abordagens escolhidas | seção 5 |
 | 5.1 Descrição do projeto | seção 1 |
 | 5.2 Modelagem | seção 2 |
-| 5.3 Banco criado e collections implementadas | `docker-compose.yml`, `backend/migrations/` e `backend/src/seed.ts` |
+| 5.3 Banco criado e collections implementadas | `docker-compose.yml`, `backend/migrations/` e `backend/src/scripts/seed.ts` |
 | 5.4 Scripts com os comandos | `scripts/crud.mongosh.js` (MongoDB) e `backend/requests.http` (API) |
 | 5.5 Apresentação | demonstração com o `crud.mongosh.js`, o `requests.http` e o front |
 
@@ -574,15 +587,17 @@ restaurante-nosql/
 ├── backend/
 │   ├── requests.http        ← requisições CRUD à API (REST Client)
 │   ├── migrations/          ← 001-criar-colecoes.ts
-│   └── src/
-│       ├── server.ts        ← rotas genéricas /api/:colecao
-│       ├── esquemas.ts      ← validação e conversão com zod, filtros
-│       ├── vendas.ts        ← regra das vendas e cálculo do total
-│       ├── identificacao.ts ← X-Usuario-Id e privilégios
-│       ├── dinheiro.ts      ← centavos ↔ "22.00"
-│       ├── erros.ts         ← formato e status dos erros
-│       ├── db.ts, env.ts, tipos.ts
-│       └── seed.ts          ← dados da Unidade I
+│   └── src/                 ← camadas: routes → controller → service → repository (seção 5.2)
+│       ├── server.ts        ← raiz do Express: CORS, JSON, router e erros
+│       ├── routes/          ← index.ts (/api) e um arquivo por collection
+│       ├── controllers/     ← crud.controller.ts, genérico para as 4 collections
+│       ├── services/        ← crud.service.ts (base) e um por collection; vendas.service.ts tem a regra das vendas
+│       ├── repositories/    ← base.repository.ts e um por collection (acesso ao MongoDB)
+│       ├── schemas/         ← validação e conversão com zod, filtros da query string
+│       ├── middlewares/     ← identificação (X-Usuario-Id) e tratamento de erros
+│       ├── utils/           ← conexão, variáveis de ambiente, dinheiro, ErroHttp e privilégios
+│       ├── types/           ← formato dos documentos no banco
+│       └── scripts/seed.ts  ← dados da Unidade I
 └── frontend/                ← React, Vite, TypeScript, Tailwind e shadcn/ui
     └── src/
         ├── lib/api.ts       ← axios: X-Usuario-Id e erros em toast

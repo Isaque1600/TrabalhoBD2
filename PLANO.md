@@ -14,11 +14,11 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Referências | `ObjectId`: `ficha_tecnica.insumo_id`, `itens.produto_id`, `atendente.usuario_id` (o atendente guarda também uma cópia do nome) |
 | Dinheiro | No banco: `*_centavos` como inteiro. Na API: string `"22.00"` na entrada e na saída. `decimal.js` no back e no front. Campos de dinheiro: `preco`, `preco_adicional`, `custo_unitario`, `total` |
 | Migrations | `migrate-mongo` com `001-criar-colecoes`: as 4 collections e índices únicos em `usuarios.email`, `produtos.nome` e `insumos.nome`. Sem `$jsonSchema`, para manter os documentos flexíveis. Se o migrate-mongo não rodar `.ts`, usar um runner próprio (~40 linhas) |
-| Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script. Os preços dos itens vêm do produto e o total é calculado por `calcularTotalCentavos` (`vendas.ts`), conferido contra os totais do SQL. Campos que eram `NULL` no SQL (`mesa`, `forma_pagamento`, `observacao`) ficam ausentes do documento. Datas no horário de Brasília (-03:00) |
+| Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script. Os preços dos itens vêm do produto e o total é calculado por `calcularTotalCentavos` (`services/vendas.service.ts`), conferido contra os totais do SQL. Campos que eram `NULL` no SQL (`mesa`, `forma_pagamento`, `observacao`) ficam ausentes do documento. Datas no horário de Brasília (-03:00) |
 | Usuários | Sem `senha_hash`: o projeto não tem login, então o campo foi removido para não expor nada sensível nos GETs |
 | Backend | Express 5, TypeScript e o driver oficial `mongodb`. `tsx` no desenvolvimento, `tsc` → `dist/` na produção. `--env-file` no lugar do dotenv |
 | Rotas | `/api/:colecao` genérica: `POST` (201), `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento, mantendo `criado_em`), `PATCH` (`$set` só nos campos enviados; corpo vazio dá 400), `DELETE` (204). Só as 4 collections são aceitas |
-| Arquitetura do backend (decidida no passo 10.8, **ainda não aplicada**) | Camadas **routes → controller → service → repository**. `server.ts` é só a raiz do Express (cors, json, `app.use(router)`, erros, listen). `routes/index.ts` junta um router por collection (`usuarios.routes.ts` etc.) sob `/api` e exporta uma instância. **Um controller genérico** (`controllers/crud.controller.ts`: lê req, chama o service, responde status + JSON convertido), porque as 4 collections tratam o HTTP igual. **Services** com base comum (`crud.service.ts`: zod, privilégios, chama o repository) e um arquivo por collection com as regras próprias (`vendas.service.ts` tem a regra das vendas). **Repositories** com base genérica (`base.repository.ts`) e um por collection (`produtos.repository.ts` ganha `buscarPorIds`; `usuarios.repository.ts` também serve à identificação). Schemas zod em `schemas/` (um por collection, `comuns.ts`, `filtros.ts`); `middlewares/` (identificação e erros); `utils/` (db, env, dinheiro, erro-http, privilegios); `types/documentos.ts`; seed em `scripts/seed.ts`. Pastas em inglês, conteúdo em português. As rotas, respostas e regras **não mudam** (front e `requests.http` ficam iguais); só a mensagem do 404 de collection inexistente vira a genérica "Rota não encontrada" |
+| Arquitetura do backend (passo 10.8) | Camadas **routes → controller → service → repository**. `server.ts` é só a raiz do Express (cors, json, `app.use(router)`, erros, listen). `routes/index.ts` junta um router por collection (`usuarios.routes.ts` etc.) sob `/api` e exporta uma instância. **Um controller genérico** (`controllers/crud.controller.ts`: lê req, chama o service, responde status + JSON convertido), porque as 4 collections tratam o HTTP igual. **Services** com base comum (`crud.service.ts`: zod, privilégios, chama o repository) e um arquivo por collection com as regras próprias (`vendas.service.ts` tem a regra das vendas). **Repositories** com base genérica (`base.repository.ts`) e um por collection (`produtos.repository.ts` ganha `buscarPorIds`; `usuarios.repository.ts` também serve à identificação). Schemas zod em `schemas/` (um por collection, `comuns.ts`, `filtros.ts`); `middlewares/` (identificação e erros); `utils/` (db, env, dinheiro, erro-http, privilegios); `types/documentos.ts`; seed em `scripts/seed.ts`. Os services recebem o repository pelo tipo `Repositorio` (um `Pick` da `BaseRepository`), porque o TypeScript recusa `BaseRepository<Insumo>` onde se espera `BaseRepository<Document>`. Pastas em inglês, conteúdo em português. As rotas, respostas e regras **não mudaram** (front e `requests.http` iguais; a saída do executor foi comparada com a da versão anterior); só a mensagem do 404 de collection inexistente virou a genérica "Rota não encontrada" |
 | Validação | **zod** no back (como no front): um esquema por collection valida e converte a entrada (`"22.00"` → centavos, ids → `ObjectId`), descarta campos desconhecidos (inclusive `_id` no corpo) e gera erros 400 em português (`z.locales.pt()`). E-mail normalizado em minúsculas; `estoque.atualizado_em` e `criado_em` são gerados pelo servidor. A saída converte `*_centavos` de volta para `"22.00"` em qualquer nível |
 | Filtros | Query string → igualdade no Mongo, com ponto para campos aninhados (`?estoque.quantidade=6`, `?itens.produto_id=...`): dinheiro (`?preco=22.00` → `preco_centavos`), ids → `ObjectId`, `true`/`false` → booleano, só dígitos → número. Chaves com `$` são recusadas (evita injeção de operadores) |
 | Regra de negócio | Em `vendas`, o atendente é o usuário do cabeçalho `X-Usuario-Id` (guarda `usuario_id` e cópia do nome; não muda ao editar). Cada item recebe `produto_id`, `quantidade`, `opcoes` (só os nomes) e `observacao`, e guarda cópia do nome do produto, o preço e os adicionais. Preços vêm sempre do banco: o que o cliente enviar é ignorado, **para qualquer perfil** (decisão revista no passo 10: nem Administrador nem Gerente definem preços numa venda). O `total` é sempre calculado pela API. **Edição** (PUT/PATCH com `itens`): item com o mesmo produto de antes mantém o preço registrado (mudar quantidade ou observação não muda o preço); item trocado por outro produto pega o preço atual; opção nova pega o preço atual, opção que já estava mantém o registrado. PATCH sem `itens` não recalcula. **Venda finalizada** (`ENTREGUE`, `PAGA` ou `CANCELADA`): itens, atendimento e mesa ficam travados; só PATCH de `status` e `forma_pagamento`, e o status não volta para `ABERTA`/`EM_PREPARO` (PUT recusado, 400). Regras do SQL da Unidade I: `mesa` obrigatória quando `tipo_atendimento` é `MESA`, `forma_pagamento` obrigatória quando `status` é `PAGA` (no PATCH, verificadas sobre o documento resultante). Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto, se a quantidade não é inteira positiva ou se não há itens. Não há baixa de estoque |
@@ -47,23 +47,13 @@ restaurante-nosql/
 │   ├── package.json  tsconfig.json  .env.example  requests.http
 │   ├── migrate-mongo-config.js
 │   ├── migrations/001-criar-colecoes.ts
-│   └── src/                   ← (estrutura atual; a do passo 10.8 está logo abaixo)
-│       ├── server.ts          ← Express, rotas genéricas, CORS, erros
-│       ├── db.ts              ← conexão com o Mongo
-│       ├── env.ts             ← leitura das variáveis obrigatórias do .env
-│       ├── dinheiro.ts        ← conversão centavos ↔ "22.00" e saída da API
-│       ├── esquemas.ts        ← esquemas zod por collection e conversão dos filtros
-│       ├── erros.ts           ← ErroHttp e tratamento de erros (400/401/403/404/409/500)
-│       ├── identificacao.ts   ← cabeçalho X-Usuario-Id e regras de privilégio
-│       ├── vendas.ts          ← esquema e montagem da venda (preços, edição, regras do SQL) e cálculo do total
-│       ├── tipos.ts
-│       └── seed.ts
+│   └── src/                   ← camadas routes → controller → service → repository (detalhe abaixo)
 └── frontend/                  ← fase 2
     ├── vercel.json  .env.example
     └── src/ (lib/api.ts, lib/env.ts, lib/usuarioAtual.ts, lib/dinheiro.ts, hooks/useColecao.ts, types.ts, layout, 5 páginas, components/ui do shadcn)
 ```
 
-### Estrutura do backend depois do passo 10.8 (aprovada)
+### Estrutura do backend (passo 10.8)
 
 ```
 backend/src/
@@ -76,7 +66,7 @@ backend/src/
 ├── middlewares/                 ← identificacao.ts, erros.ts
 ├── utils/                       ← db.ts, env.ts, dinheiro.ts, erro-http.ts, privilegios.ts
 ├── types/documentos.ts
-└── scripts/seed.ts              ← `npm run seed` passa a apontar para cá
+└── scripts/seed.ts              ← `npm run seed` aponta para cá
 ```
 
 Fluxo: `POST /api/vendas` → `routes/index.ts` → `middlewares/identificacao.ts` → `routes/vendas.routes.ts` → `crud.controller.ts` → `vendas.service.ts` → `vendas.repository.ts` → MongoDB.
@@ -89,7 +79,7 @@ Fluxo: `POST /api/vendas` → `routes/index.ts` → `middlewares/identificacao.t
 | `npm run build` | `tsc` |
 | `npm start` | `node dist/server.js` |
 | `npm run migrate` | `tsx --env-file=.env node_modules/migrate-mongo/bin/migrate-mongo.js up` (o migrate-mongo 14 carrega as migrations `.ts` sob o `tsx`; o runner próprio não foi necessário) |
-| `npm run seed` | `tsx --env-file=.env src/seed.ts` |
+| `npm run seed` | `tsx --env-file=.env src/scripts/seed.ts` |
 
 ## Relatório (`README.md`, em português)
 
@@ -117,7 +107,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 9. `README.md` (relatório) e a cópia no vault
 
 ### Fase 2
-- [ ] 10. Frontend React
+- [x] 10. Frontend React
   - [x] 10.1 Scaffold: Vite, React, TypeScript, Tailwind, shadcn/ui (Radix, Nova, neutral, só escuro), react-router, `.env.example` e `vercel.json`
   - [x] 10.2 Camada de API: `lib/api.ts` (axios, `X-Usuario-Id`, erros em toast), `lib/usuarioAtual.ts` (localStorage), `lib/dinheiro.ts`, `types.ts` e `hooks/useColecao.ts`
   - [x] 10.3 Tela de seleção do usuário e layout com sidebar
@@ -125,7 +115,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
   - [x] 10.5 `/vendas` e `/vendas/nova`
   - [x] 10.6 Validação ponta a ponta, README ("Como rodar") e cópia no vault
   - [x] 10.7 Polimento da interface (visual da seleção, sidebar, tabelas e formulários). Até aqui o foco é só a parte funcional
-  - [ ] 10.8 Refatoração do backend em camadas (routes, controller, service, repository, schemas, middlewares, utils), sem mudar o comportamento. Validar com `tsc`, `requests.http` (64/64), script do mongosh e o front; atualizar README (seção 5.2 e árvore do repositório), PLANO e a cópia no vault; um commit `refactor:`
+  - [x] 10.8 Refatoração do backend em camadas (routes, controller, service, repository, schemas, middlewares, utils), sem mudar o comportamento. Validar com `tsc`, `requests.http` (64/64), script do mongosh e o front; atualizar README (seção 5.2 e árvore do repositório), PLANO e a cópia no vault; um commit `refactor:`
 - [ ] 11. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
 
 ## Padrões assumidos

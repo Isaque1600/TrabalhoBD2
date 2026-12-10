@@ -1,22 +1,20 @@
-import type { ErrorRequestHandler } from "express";
+// Tratamento de erros: converte qualquer erro lançado nas camadas em
+// { "erro": "..." } com o status HTTP correspondente (400/401/403/404/409/500).
+import type { ErrorRequestHandler, RequestHandler } from "express";
 import { MongoServerError } from "mongodb";
 import { z } from "zod";
-
-// Erro com status HTTP, lançado pelas rotas e convertido em { "erro": "..." }.
-export class ErroHttp extends Error {
-  constructor(
-    readonly status: number,
-    mensagem: string,
-  ) {
-    super(mensagem);
-  }
-}
+import { ErroHttp } from "../utils/erro-http.js";
 
 function mensagemDoZod(erro: z.ZodError): string {
   return erro.issues
     .map((issue) => (issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message))
     .join("; ");
 }
+
+// Nenhuma rota atendeu, inclusive /api/<collection inexistente>.
+export const rotaNaoEncontrada: RequestHandler = (req) => {
+  throw new ErroHttp(404, `Rota não encontrada: ${req.method} ${req.path}`);
+};
 
 export const tratarErros: ErrorRequestHandler = (erro, _req, res, _next) => {
   if (erro instanceof ErroHttp) {

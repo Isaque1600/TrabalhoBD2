@@ -2,7 +2,7 @@
 // Os dados abaixo usam nomes no lugar de ids; o script troca os nomes pelos
 // ObjectId gerados na inserção. Rode antes: npm run migrate.
 import type { Db, ObjectId } from "mongodb";
-import { conectar, desconectar } from "./db.js";
+import { conectar, desconectar } from "../utils/db.js";
 import type {
   FormaPagamento,
   Insumo,
@@ -13,8 +13,8 @@ import type {
   Unidade,
   Usuario,
   Venda,
-} from "./tipos.js";
-import { calcularTotalCentavos } from "./vendas.js";
+} from "../types/documentos.js";
+import { calcularTotalCentavos } from "../services/vendas.service.js";
 
 // ---------------------------------------------------------------- dados
 
