@@ -3,7 +3,7 @@
 
 - **Equipe:** _(preencher)_
 - **SGBD:** MongoDB 8 (Docker no ambiente local; MongoDB Atlas no deploy)
-- **Aplicação:** API REST em Node.js, Express 5 e TypeScript, com o driver oficial `mongodb`; front em React (fase 2)
+- **Aplicação:** API REST em Node.js, Express 5 e TypeScript, com o driver oficial `mongodb`; front em React, Vite e TypeScript
 - **Enunciado:** Projeto – Unidade II (BD II): Desenvolvimento de um CRUD com NoSQL
 
 ---
@@ -263,6 +263,12 @@ npm run seed
 
 # 5. Sobe a API em http://localhost:3000
 npm run dev
+
+# 6. Em outro terminal, a partir da raiz do repositório, configura e sobe o front em http://localhost:5173
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
 ```
 
 | Script | O que faz |
@@ -272,11 +278,14 @@ npm run dev
 | `npm run dev` | API em modo de desenvolvimento, reiniciando a cada alteração |
 | `npm run build` e `npm start` | compila o TypeScript para `dist/` e roda a versão de produção |
 
-**Variáveis de ambiente** (`backend/.env`, nunca versionado): `MONGODB_URI` (com o nome do banco no caminho, ex.: `…/restaurante_db`), `PORT` e `CORS_ORIGIN`. Credenciais e configurações ficam só no `.env`. O código não traz valores padrão e encerra com uma mensagem clara se faltar uma variável.
+No front (`frontend/`): `npm run dev` sobe o Vite com recarga automática, e `npm run build` gera a versão de produção em `dist/`.
+
+**Variáveis de ambiente** (arquivos `.env`, nunca versionados): no backend, `MONGODB_URI` (com o nome do banco no caminho, ex.: `…/restaurante_db`), `PORT` e `CORS_ORIGIN` (a origem do front, `http://localhost:5173`); no front, `VITE_API_URL` (o endereço da API, `http://localhost:3000/api`). Credenciais e configurações ficam só no `.env`. O código não traz valores padrão: a API encerra com uma mensagem clara se faltar uma variável, e o front mostra a tela "Configuração incompleta".
 
 **Testar o CRUD:**
 
 - **Pela API:** abra `backend/requests.http` no VS Code com a extensão **REST Client** e execute as requisições de cima para baixo. São 60 requisições, e o título de cada uma traz o status esperado.
+- **Pelo front:** abra `http://localhost:5173`, escolha o usuário na tela inicial e use as páginas de vendas, produtos, insumos e usuários. O que cada perfil pode fazer segue os privilégios da seção 5.5.
 - **Direto no MongoDB:** `docker exec restaurante-mongo mongosh restaurante_db --quiet /scripts/crud.mongosh.js` ou, dentro do mongosh, `load("/scripts/crud.mongosh.js")`.
 
 Os dois arquivos criam e apagam os próprios documentos, então podem ser executados várias vezes sem alterar os dados do seed.
@@ -562,16 +571,22 @@ restaurante-nosql/
 ├── docker-compose.yml       ← MongoDB 8 (monta scripts/ em /scripts)
 ├── scripts/
 │   └── crud.mongosh.js      ← comandos CRUD no mongosh
-└── backend/
-    ├── requests.http        ← requisições CRUD à API (REST Client)
-    ├── migrations/          ← 001-criar-colecoes.ts
+├── backend/
+│   ├── requests.http        ← requisições CRUD à API (REST Client)
+│   ├── migrations/          ← 001-criar-colecoes.ts
+│   └── src/
+│       ├── server.ts        ← rotas genéricas /api/:colecao
+│       ├── esquemas.ts      ← validação e conversão com zod, filtros
+│       ├── vendas.ts        ← regra das vendas e cálculo do total
+│       ├── identificacao.ts ← X-Usuario-Id e privilégios
+│       ├── dinheiro.ts      ← centavos ↔ "22.00"
+│       ├── erros.ts         ← formato e status dos erros
+│       ├── db.ts, env.ts, tipos.ts
+│       └── seed.ts          ← dados da Unidade I
+└── frontend/                ← React, Vite, TypeScript, Tailwind e shadcn/ui
     └── src/
-        ├── server.ts        ← rotas genéricas /api/:colecao
-        ├── esquemas.ts      ← validação e conversão com zod, filtros
-        ├── vendas.ts        ← regra das vendas e cálculo do total
-        ├── identificacao.ts ← X-Usuario-Id e privilégios
-        ├── dinheiro.ts      ← centavos ↔ "22.00"
-        ├── erros.ts         ← formato e status dos erros
-        ├── db.ts, env.ts, tipos.ts
-        └── seed.ts          ← dados da Unidade I
+        ├── lib/api.ts       ← axios: X-Usuario-Id e erros em toast
+        ├── hooks/           ← useColecao: listar, criar, editar e excluir uma collection
+        ├── components/      ← layout, seleção do usuário, formulário de venda
+        └── pages/           ← vendas, nova venda, produtos, insumos e usuários
 ```
