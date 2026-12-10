@@ -100,21 +100,26 @@ export interface Definicao {
   atualizar: z.ZodType<Documento>; // PATCH: só os campos enviados
   aoCriar?: () => Documento; // campos gerados pelo servidor no POST
   preservarNoPut?: string[]; // campos do servidor mantidos quando o PUT substitui o documento
+  escritaExigePrivilegio?: boolean; // POST, PUT, PATCH e DELETE só para Administrador e Gerente
+  precoExigePrivilegio?: boolean; // definir ou alterar preços só para Administrador e Gerente
 }
 
-// vendas: null até o passo 5, que traz a regra de preços e do total.
+// vendas: null até o passo 6, que traz a regra de preços e do total.
 export const definicoes: Record<NomeColecao, Definicao | null> = {
   usuarios: {
     criar: z.object({ ...camposUsuario, ativo: camposUsuario.ativo.default(true) }),
     atualizar: z.object(camposUsuario).partial().refine(naoVazio, MSG_PATCH_VAZIO),
     aoCriar: () => ({ criado_em: new Date() }),
     preservarNoPut: ["criado_em"],
+    escritaExigePrivilegio: true,
   },
   insumos: {
     criar: z.object(camposInsumo).transform(comCentavos),
     atualizar: z.object(camposInsumo).partial().refine(naoVazio, MSG_PATCH_VAZIO).transform(comCentavos),
+    precoExigePrivilegio: true,
   },
   produtos: {
+    precoExigePrivilegio: true,
     criar: z
       .object({
         ...camposProduto,

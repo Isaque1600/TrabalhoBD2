@@ -52,7 +52,8 @@ restaurante-nosql/
 │       ├── env.ts             ← leitura das variáveis obrigatórias do .env
 │       ├── dinheiro.ts        ← conversão centavos ↔ "22.00" e saída da API
 │       ├── esquemas.ts        ← esquemas zod por collection e conversão dos filtros
-│       ├── erros.ts           ← ErroHttp e tratamento de erros (400/404/409/500)
+│       ├── erros.ts           ← ErroHttp e tratamento de erros (400/401/403/404/409/500)
+│       ├── identificacao.ts   ← cabeçalho X-Usuario-Id e regras de privilégio
 │       ├── vendas.ts          ← montagem da venda e cálculo do total
 │       ├── tipos.ts
 │       └── seed.ts
@@ -90,7 +91,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
 - [x] 3. `seed.ts` com os dados da Unidade I
 - [x] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
-- [ ] 5. Identificação por `X-Usuario-Id` (401/403) e privilégios de Administrador e Gerente (preços de produtos e insumos, gestão de usuários)
+- [x] 5. Identificação por `X-Usuario-Id` (401/403) e privilégios de Administrador e Gerente (preços de produtos e insumos, gestão de usuários)
 - [ ] 6. Regra das `vendas` (atendente do cabeçalho, preços do banco ou do privilegiado, edição preservando preços, regras do SQL, total)
 - [ ] 7. `requests.http` cobrindo todas as operações (com o cabeçalho), executado contra o banco
 - [ ] 8. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
