@@ -340,6 +340,21 @@ Content-Type: {{json}}
   ]
 }
 
+### 200 – UPDATE (PUT): gerente substitui a venda; atendente e data originais são mantidos, e o preço enviado é ignorado (total = 3×(22.00+4.00+3.00) + 2×6.50 = 100.00)
+PUT {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{
+  "tipo_atendimento": "MESA",
+  "mesa": 4,
+  "status": "EM_PREPARO",
+  "itens": [
+    { "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 3, "opcoes": ["Bacon extra", "Queijo extra"] },
+    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 2, "preco": "0.00" }
+  ]
+}
+
 ### 400 – PAGA exige forma_pagamento (regra do SQL da Unidade I)
 PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
 X-Usuario-Id: {{garcom}}
@@ -354,24 +369,41 @@ Content-Type: {{json}}
 
 { "status": "PAGA", "forma_pagamento": "PIX" }
 
-### 200 – UPDATE (PUT): substitui a venda; atendente e data originais são mantidos
+### 400 – Venda finalizada (PAGA): os itens não podem mais mudar
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{ "itens": [{ "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 1 }] }
+
+### 400 – Venda finalizada (PAGA): não pode ser substituída por PUT
 PUT {{api}}/vendas/{{novaVenda.response.body.$._id}}
 X-Usuario-Id: {{gerente}}
 Content-Type: {{json}}
 
 {
-  "tipo_atendimento": "MESA",
-  "mesa": 4,
+  "tipo_atendimento": "BALCAO",
   "status": "PAGA",
-  "forma_pagamento": "CREDITO",
-  "itens": [
-    { "produto_id": "{{xburger.response.body.$[0]._id}}", "quantidade": 3, "opcoes": ["Bacon extra", "Queijo extra"] },
-    { "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 2 }
-  ]
+  "forma_pagamento": "PIX",
+  "itens": [{ "produto_id": "{{refri.response.body.$[0]._id}}", "quantidade": 1 }]
 }
 
-### 201 – CREATE: gerente pode definir preços na venda (cortesia: refrigerante a 0.00)
-# @name vendaCortesia
+### 400 – Venda finalizada (PAGA): o status não volta para ABERTA
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{gerente}}
+Content-Type: {{json}}
+
+{ "status": "ABERTA" }
+
+### 200 – Venda finalizada (PAGA): ainda pode corrigir a forma de pagamento
+PATCH {{api}}/vendas/{{novaVenda.response.body.$._id}}
+X-Usuario-Id: {{garcom}}
+Content-Type: {{json}}
+
+{ "forma_pagamento": "CREDITO" }
+
+### 201 – CREATE: nem o gerente define preços na venda; o 0.00 enviado é ignorado (total = 22.00 + 6.50 = 28.50)
+# @name vendaGerente
 POST {{api}}/vendas
 X-Usuario-Id: {{gerente}}
 Content-Type: {{json}}
@@ -411,8 +443,8 @@ X-Usuario-Id: {{garcom}}
 DELETE {{api}}/vendas/{{novaVenda.response.body.$._id}}
 X-Usuario-Id: {{admin}}
 
-### 204 – DELETE: administradora exclui a venda de cortesia
-DELETE {{api}}/vendas/{{vendaCortesia.response.body.$._id}}
+### 204 – DELETE: administradora exclui a venda do gerente
+DELETE {{api}}/vendas/{{vendaGerente.response.body.$._id}}
 X-Usuario-Id: {{admin}}
 
 ############################################################ limpeza e erros gerais

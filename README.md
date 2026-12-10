@@ -284,7 +284,7 @@ No front (`frontend/`): `npm run dev` sobe o Vite com recarga automática, e `np
 
 **Testar o CRUD:**
 
-- **Pela API:** abra `backend/requests.http` no VS Code com a extensão **REST Client** e execute as requisições de cima para baixo. São 60 requisições, e o título de cada uma traz o status esperado.
+- **Pela API:** abra `backend/requests.http` no VS Code com a extensão **REST Client** e execute as requisições de cima para baixo. São 64 requisições, e o título de cada uma traz o status esperado.
 - **Pelo front:** abra `http://localhost:5173`, escolha o usuário na tela inicial e use as páginas de vendas, produtos, insumos e usuários. O que cada perfil pode fazer segue os privilégios da seção 5.5.
 - **Direto no MongoDB:** `docker exec restaurante-mongo mongosh restaurante_db --quiet /scripts/crud.mongosh.js` ou, dentro do mongosh, `load("/scripts/crud.mongosh.js")`.
 
@@ -505,8 +505,7 @@ Os perfis **Administrador** e **Gerente** são privilegiados. Só eles podem:
 
 - definir ou alterar preços de produtos e insumos (`preco`, `preco_adicional` e `custo_unitario`), o que inclui criar um produto ou insumo;
 - criar, editar e excluir usuários; sem isso, um garçom poderia promover a si mesmo a Administrador;
-- excluir vendas;
-- enviar preços em uma venda, como um desconto ou uma cortesia.
+- excluir vendas.
 
 Os demais perfis (Caixa, Garçom e Cozinha) recebem 403 nessas operações, mas podem, por exemplo, mudar a descrição de um produto, atualizar o estoque e registrar e editar vendas.
 
@@ -514,12 +513,13 @@ Os demais perfis (Caixa, Garçom e Cozinha) recebem 403 nessas operações, mas 
 
 Na Unidade I, triggers preenchiam o preço do item e recalculavam o total. No MongoDB não há triggers nesse formato, então a regra fica na API:
 
-1. **Os preços vêm do banco.** O cliente envia `produto_id`, `quantidade`, os nomes das `opcoes` e uma `observacao`. Qualquer preço ou total enviado por um usuário sem privilégio é ignorado.
+1. **Os preços vêm do banco.** O cliente envia `produto_id`, `quantidade`, os nomes das `opcoes` e uma `observacao`. Qualquer preço ou total enviado é ignorado, qualquer que seja o perfil: nem Administrador nem Gerente definem preços em uma venda. Assim, o valor cobrado sempre corresponde ao cadastrado no banco.
 2. **O total é sempre calculado pela API:** a soma de `quantidade × (preço + adicionais)`.
 3. **O atendente é quem está identificado no cabeçalho.** Ele não muda ao editar a venda.
 4. **Editar a venda preserva os preços registrados.** Um item que continua com o mesmo produto mantém o preço da época da venda, mesmo que só a quantidade ou a observação mudem. Um produto trocado por outro, ou uma opção acrescentada, entra pelo preço atual. Um PATCH sem `itens` não recalcula nada.
 5. **As regras dos `CHECK` do SQL viraram validações:** `mesa` é obrigatória quando o atendimento é `MESA`, e `forma_pagamento` quando o status é `PAGA`. No PATCH, as duas valem para o documento resultante.
-6. **Recusa (400):** produto inexistente ou inativo, opção que não pertence ao produto, quantidade que não é inteira e positiva, e venda sem itens.
+6. **Venda finalizada fica travada.** Com o status `ENTREGUE`, `PAGA` ou `CANCELADA`, os itens, o atendimento e a mesa não mudam mais. Só um PATCH de `status` e `forma_pagamento` é aceito, e o status não volta para `ABERTA` ou `EM_PREPARO`. Assim, um delivery entregue ainda pode ser marcado como pago, e a forma de pagamento pode ser corrigida. O PUT de uma venda finalizada é recusado.
+7. **Recusa (400):** produto inexistente ou inativo, opção que não pertence ao produto, quantidade que não é inteira e positiva, venda sem itens e alteração proibida em venda finalizada.
 
 ### 5.7 Migrations
 

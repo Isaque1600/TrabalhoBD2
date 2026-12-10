@@ -37,7 +37,7 @@ function naoEncontrado(nome: string, id: ObjectId): ErroHttp {
 
 // Administrador e Gerente podem tudo. Os demais perfis não escrevem em collections
 // restritas (usuarios), não excluem vendas e não definem nem alteram preços
-// em produtos e insumos. (Nas vendas, preço enviado por eles é ignorado em vendas.ts.)
+// em produtos e insumos. (Nas vendas, preços enviados são ignorados para todos, em vendas.ts.)
 function verificarPrivilegio(
   req: Request,
   nome: NomeColecao,
