@@ -59,7 +59,7 @@ restaurante-nosql/
 | `npm run dev` | `tsx watch --env-file=.env src/server.ts` |
 | `npm run build` | `tsc` |
 | `npm start` | `node dist/server.js` |
-| `npm run migrate` | `migrate-mongo up` executado via `tsx` |
+| `npm run migrate` | `tsx --env-file=.env node_modules/migrate-mongo/bin/migrate-mongo.js up` (o migrate-mongo 14 carrega as migrations `.ts` sob o `tsx`; o runner próprio não foi necessário) |
 | `npm run seed` | `tsx src/seed.ts` |
 
 ## Relatório (`README.md`, em português)
@@ -78,7 +78,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 
 ### Fase 1 – obrigatória
 - [x] 1. Git do repositório, `docker-compose.yml`, esqueleto do backend (`package.json`, `tsconfig`) e Mongo rodando
-- [ ] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
+- [x] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
 - [ ] 3. `seed.ts` com os dados da Unidade I
 - [ ] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
 - [ ] 5. Regra das `vendas` (preços do banco e cálculo do total)
