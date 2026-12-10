@@ -1,0 +1,97 @@
+# Plano – Unidade II: CRUD com NoSQL (Sistema de Restaurante)
+
+Enunciado: `MyThings/Projects/BD2/Projeto - Unidade II (BD II).md`
+Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Restaurante.md`), migrado para MongoDB.
+
+## Decisões
+
+| Tema | Decisão |
+|---|---|
+| Cenário | Sistema de restaurante da Unidade I |
+| Banco | MongoDB 8: Docker no local, **Atlas M0** no deploy |
+| Collections | `usuarios`, `produtos`, `insumos`, `vendas` (sem a movimentação de estoque) |
+| Embutido | Perfil e categoria viram campos de texto; opções e ficha técnica são arrays dentro do produto; o estoque é um objeto embutido no insumo; itens e suas opções são arrays dentro da venda |
+| Referências | `ObjectId`: `ficha_tecnica.insumo_id`, `itens.produto_id`, `atendente.usuario_id` (o atendente guarda também uma cópia do nome) |
+| Dinheiro | No banco: `*_centavos` como inteiro. Na API: string `"22.00"` na entrada e na saída. `decimal.js` no back e no front. Campos de dinheiro: `preco`, `preco_adicional`, `custo_unitario`, `total` |
+| Migrations | `migrate-mongo` com `001-criar-colecoes`: as 4 collections e índices únicos em `usuarios.email`, `produtos.nome` e `insumos.nome`. Sem `$jsonSchema`, para manter os documentos flexíveis. Se o migrate-mongo não rodar `.ts`, usar um runner próprio (~40 linhas) |
+| Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script |
+| Backend | Express 5, TypeScript e o driver oficial `mongodb`. `tsx` no desenvolvimento, `tsc` → `dist/` na produção. `--env-file` no lugar do dotenv |
+| Rotas | `/api/:colecao` genérica: `POST`, `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento), `PATCH` (`$set` só nos campos enviados), `DELETE` |
+| Regra de negócio | Em `vendas`, o cliente envia `produto_id`, `quantidade`, `opcoes` (nomes) e `observacao`. A API busca os preços no banco e calcula o `total`; qualquer preço enviado pelo cliente é ignorado. Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto ou se a quantidade não é inteira positiva. PATCH sem `itens` não recalcula. Não há baixa de estoque |
+| Erros | `{ "erro": "..." }` com status 400 (dados inválidos), 404 (collection ou documento inexistente), 409 (duplicidade, erro 11000 do Mongo) e 500 |
+| CORS | Pacote `cors`, liberando só a origem em `CORS_ORIGIN` |
+| Frontend | React, Vite e TypeScript, react-router, Tailwind e shadcn/ui; axios com o hook `useColecao` (sem cache); react-hook-form com zod; toasts com sonner; AlertDialog para confirmar exclusão; Skeleton durante o carregamento |
+| Telas | `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar; `/` redireciona para `/vendas`. A ficha técnica aparece só para leitura |
+| Tipos | Escritos duas vezes, no back e no front |
+| Deploy | Render (Root Directory `backend`: build `npm install && npm run build`, start `npm start`, variáveis `MONGODB_URI` e `CORS_ORIGIN`). Vercel (Root Directory `frontend`, variável `VITE_API_URL`, `vercel.json` com rewrite para `index.html`). Migrate e seed rodados uma vez no Atlas, a partir do computador local |
+| Script mongosh | `scripts/crud.mongosh.js`: os comandos puros do MongoDB (`insertOne`, `find`, `updateOne`, `deleteOne` etc.), para atender ao entregável 4 do enunciado ("arquivo contendo os comandos") e à demonstração direta no MongoDB. Roda com `docker exec -i restaurante-mongo mongosh restaurante_db < scripts/crud.mongosh.js`. É JavaScript porque o mongosh só executa JS |
+| Repositório | `~/Codes/Projects/restaurante-nosql/` com git próprio. O relatório é copiado para `BD2/unidade2-nosql/` no vault |
+
+## Estrutura de pastas
+
+```
+restaurante-nosql/
+├── PLANO.md
+├── README.md                  ← relatório (copiado para o vault)
+├── docker-compose.yml         ← só o serviço mongo
+├── scripts/
+│   └── crud.mongosh.js        ← comandos CRUD puros no mongosh (entregável 4)
+├── backend/
+│   ├── package.json  tsconfig.json  .env.example  requests.http
+│   ├── migrate-mongo-config.js
+│   ├── migrations/001-criar-colecoes.ts
+│   └── src/
+│       ├── server.ts          ← Express, rotas genéricas, CORS, erros
+│       ├── db.ts              ← conexão com o Mongo
+│       ├── dinheiro.ts        ← conversão centavos ↔ "22.00"
+│       ├── vendas.ts          ← montagem da venda e cálculo do total
+│       ├── tipos.ts
+│       └── seed.ts
+└── frontend/                  ← fase 2
+    ├── vercel.json  .env.example
+    └── src/ (lib/api.ts, hooks/useColecao.ts, types.ts, layout, 5 páginas, components/ui do shadcn)
+```
+
+### Scripts do backend
+
+| Script | Comando |
+|---|---|
+| `npm run dev` | `tsx watch --env-file=.env src/server.ts` |
+| `npm run build` | `tsc` |
+| `npm start` | `node dist/server.js` |
+| `npm run migrate` | `migrate-mongo up` executado via `tsx` |
+| `npm run seed` | `tsx src/seed.ts` |
+
+## Relatório (`README.md`, em português)
+
+1. Descrição: tema, problema e objetivo
+2. Modelagem: tabela SQL → NoSQL, as 4 collections, exemplos de documentos e por que embutir ou referenciar
+3. Como rodar: Docker → migrate → seed → API → front
+4. CRUD: cada operação com requisição e resposta
+5. Justificativas: centavos, rotas genéricas, regra do total, ausência de validators
+6. Deploy
+7. Limitações conhecidas
+
+## Ordem de construção
+
+Cada passo é mostrado e aprovado antes do seguinte.
+
+### Fase 1 – obrigatória
+- [x] 1. Git do repositório, `docker-compose.yml`, esqueleto do backend (`package.json`, `tsconfig`) e Mongo rodando
+- [ ] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
+- [ ] 3. `seed.ts` com os dados da Unidade I
+- [ ] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
+- [ ] 5. Regra das `vendas` (preços do banco e cálculo do total)
+- [ ] 6. `requests.http` cobrindo todas as operações, executado contra o banco
+- [ ] 7. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
+- [ ] 8. `README.md` (relatório) e a cópia no vault
+
+### Fase 2
+- [ ] 9. Frontend React
+- [ ] 10. Deploy: Atlas, Render e Vercel (criar o repositório no GitHub e publicar exigem confirmação; decidir nessa hora se o repositório é público ou privado)
+
+## Padrões assumidos
+
+- Banco `restaurante_db`; API na porta `3000`; front na `5173`
+- Imagem `mongo:8` com volume nomeado, para os dados sobreviverem a reinícios
+- As 10 vendas mantêm as datas da Unidade I (setembro a novembro de 2026)
