@@ -46,6 +46,10 @@ export function ProvedorUsuario({ children }: { children: ReactNode }) {
         usuario,
         privilegiado: PERFIS_PRIVILEGIADOS.includes(usuario.perfil),
         sair: limparUsuarioId,
+        atualizarUsuarioAtual: (atualizado: Usuario) => {
+          if (atualizado.ativo) setVerificacao({ id: atualizado._id, usuario: atualizado })
+          else limparUsuarioId()
+        },
       },
     [usuario],
   )
