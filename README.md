@@ -542,9 +542,42 @@ O MongoDB não tem migrations nativas. O `migrate-mongo` foi usado para versiona
 
 ## 6. Deploy
 
-_(a preencher na fase 2)_
+O sistema está publicado em três serviços gratuitos:
 
-Está previsto: o banco no **MongoDB Atlas** (camada gratuita M0), a API no **Render** e o front no **Vercel**. Em cada serviço, as variáveis de ambiente são cadastradas no painel, e não no código.
+| Parte | Serviço | Endereço |
+|---|---|---|
+| Front | **Vercel** | https://trabalhobd2-frontend-rose.vercel.app |
+| API | **Render** | https://restaurante-nosql.onrender.com/api (ex.: [`/api/usuarios`](https://restaurante-nosql.onrender.com/api/usuarios)) |
+| Banco | **MongoDB Atlas** (cluster M0) | banco `restaurante_db` |
+| Código | **GitHub** | https://github.com/Isaque1600/TrabalhoBD2 |
+
+**A API demora no primeiro acesso.** O plano gratuito do Render desliga o serviço depois de cerca de 15 minutos sem uso, e a primeira requisição depois disso leva uns 50 segundos. Antes de uma demonstração, abra o link de `/api/usuarios` e espere a resposta.
+
+### Como cada serviço foi configurado
+
+Os três serviços leem a configuração das **variáveis de ambiente cadastradas no painel**. Nenhuma credencial está no código ou no repositório.
+
+| Serviço | Configuração |
+|---|---|
+| Atlas | cluster M0, um usuário do banco e acesso de rede liberado para `0.0.0.0/0` (o Render gratuito não tem IP fixo) |
+| Render | Web Service com Root Directory `backend`, build `npm install && npm run build` e start `npm start` (o `node dist/server.js` compilado). Variáveis: `MONGODB_URI` (a URI do Atlas, com usuário e senha) e `CORS_ORIGIN` (a URL do Vercel). A porta (`PORT`) é definida pelo próprio Render, e a versão do Node vem do `engines.node` do `package.json` (`24.x`) |
+| Vercel | projeto Vite com Root Directory `frontend`. Variável: `VITE_API_URL` (a URL da API no Render, terminando em `/api`). O `vercel.json` redireciona qualquer caminho para o `index.html`, para que abrir `/vendas` direto funcione |
+
+O **CORS** da API só aceita requisições vindas da origem em `CORS_ORIGIN`, que é o endereço do front no Vercel.
+
+### Banco no Atlas
+
+A migration e o seed foram rodados **uma vez, a partir do computador local**, apontando para o Atlas. A URI fica num arquivo `backend/.env.atlas`, que o git ignora:
+
+```bash
+cd backend
+npm run migrate:atlas   # cria as 4 collections e os índices únicos
+npm run seed:atlas      # popula com os dados da Unidade I
+```
+
+### Validação
+
+O `requests.http` foi executado contra a API publicada, trocando a variável `@api` pelo endereço do Render. As 64 requisições responderam com o status esperado, e com as mesmas mensagens do ambiente local. Depois, o `seed:atlas` foi rodado de novo, para o banco voltar aos dados originais.
 
 ---
 
@@ -556,6 +589,7 @@ Está previsto: o banco no **MongoDB Atlas** (camada gratuita M0), a API no **Re
 - **Não há transações.** Cada operação grava um único documento, o que no MongoDB já é atômico. Operações que envolvam vários documentos não foram necessárias.
 - **O PATCH não remove campos.** Ele só define valores com `$set`. Para tirar um campo opcional, use o PUT.
 - **Os filtros da API são só de igualdade.** Consultas com intervalos e operadores aparecem no script do mongosh.
+- **A API publicada "dorme".** No plano gratuito do Render, a primeira requisição depois de um período sem uso leva cerca de 50 segundos (ver seção 6).
 
 ---
 
