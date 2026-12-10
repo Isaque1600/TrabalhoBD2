@@ -30,7 +30,7 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Telas | Tela inicial de seleção do usuário (lista `GET /api/usuarios?ativo=true`; o id escolhido vai no cabeçalho `X-Usuario-Id` de todas as requisições). Depois: `/usuarios`, `/produtos`, `/insumos`, `/vendas` (tabela, com Dialog para criar e editar) e `/vendas/nova`; layout com sidebar mostrando o usuário atual. A ficha técnica aparece só para leitura |
 | Tipos | Escritos duas vezes, no back e no front |
 | Deploy | Render (Root Directory `backend`: build `npm install && npm run build`, start `npm start`, variáveis `MONGODB_URI` e `CORS_ORIGIN`). Vercel (Root Directory `frontend`, variável `VITE_API_URL`, `vercel.json` com rewrite para `index.html`). Migrate e seed rodados uma vez no Atlas, a partir do computador local |
-| Script mongosh | `scripts/crud.mongosh.js`: os comandos puros do MongoDB (`insertOne`, `find`, `updateOne`, `deleteOne` etc.), para atender ao entregável 4 do enunciado ("arquivo contendo os comandos") e à demonstração direta no MongoDB. Roda com `docker exec -i restaurante-mongo mongosh restaurante_db < scripts/crud.mongosh.js`. É JavaScript porque o mongosh só executa JS |
+| Script mongosh | `scripts/crud.mongosh.js`: os comandos puros do MongoDB (`insertOne`, `find`, `updateOne`, `deleteOne` etc.), para atender ao entregável 4 do enunciado ("arquivo contendo os comandos") e à demonstração direta no MongoDB. A pasta `scripts/` é montada no container em `/scripts` (somente leitura, pelo `docker-compose.yml`); roda com `docker exec restaurante-mongo mongosh restaurante_db --quiet /scripts/crud.mongosh.js` ou, dentro do mongosh, `load("/scripts/crud.mongosh.js")`. O `<` pela entrada padrão foi descartado porque o mongosh ecoa o prompt a cada linha. O script cria e remove os próprios documentos de demonstração, então pode ser repetido. É JavaScript porque o mongosh só executa JS |
 | Repositório | `~/Codes/Projects/restaurante-nosql/` com git próprio. O relatório é copiado para `BD2/unidade2-nosql/` no vault |
 
 ## Estrutura de pastas
@@ -39,7 +39,7 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 restaurante-nosql/
 ├── PLANO.md
 ├── README.md                  ← relatório (copiado para o vault)
-├── docker-compose.yml         ← só o serviço mongo
+├── docker-compose.yml         ← só o serviço mongo (monta scripts/ em /scripts)
 ├── scripts/
 │   └── crud.mongosh.js        ← comandos CRUD puros no mongosh (entregável 4)
 ├── backend/
@@ -94,7 +94,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 5. Identificação por `X-Usuario-Id` (401/403) e privilégios de Administrador e Gerente (preços de produtos e insumos, gestão de usuários)
 - [x] 6. Regra das `vendas` (atendente do cabeçalho, preços do banco ou do privilegiado, edição preservando preços, regras do SQL, total)
 - [x] 7. `requests.http` cobrindo todas as operações (com o cabeçalho), executado contra o banco
-- [ ] 8. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
+- [x] 8. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
 - [ ] 9. `README.md` (relatório) e a cópia no vault
 
 ### Fase 2
