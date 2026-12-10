@@ -17,7 +17,9 @@ Base: projeto da Unidade I (`MyThings/Projects/BD2/Projeto BD2 - Sistema de Rest
 | Seed | Os dados da Unidade I (6 usuários, 11 produtos, 16 insumos, 10 vendas), com as referências ligadas pelo próprio script. Os preços dos itens vêm do produto e o total é calculado por `calcularTotalCentavos` (`vendas.ts`), conferido contra os totais do SQL. Campos que eram `NULL` no SQL (`mesa`, `forma_pagamento`, `observacao`) ficam ausentes do documento. Datas no horário de Brasília (-03:00) |
 | Usuários | Sem `senha_hash`: o projeto não tem login, então o campo foi removido para não expor nada sensível nos GETs |
 | Backend | Express 5, TypeScript e o driver oficial `mongodb`. `tsx` no desenvolvimento, `tsc` → `dist/` na produção. `--env-file` no lugar do dotenv |
-| Rotas | `/api/:colecao` genérica: `POST`, `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento), `PATCH` (`$set` só nos campos enviados), `DELETE` |
+| Rotas | `/api/:colecao` genérica: `POST` (201), `GET` (filtros por igualdade via query string), `GET /:id`, `PUT` (substitui o documento, mantendo `criado_em`), `PATCH` (`$set` só nos campos enviados; corpo vazio dá 400), `DELETE` (204). Só as 4 collections são aceitas |
+| Validação | **zod** no back (como no front): um esquema por collection valida e converte a entrada (`"22.00"` → centavos, ids → `ObjectId`), descarta campos desconhecidos (inclusive `_id` no corpo) e gera erros 400 em português (`z.locales.pt()`). E-mail normalizado em minúsculas; `estoque.atualizado_em` e `criado_em` são gerados pelo servidor. A saída converte `*_centavos` de volta para `"22.00"` em qualquer nível |
+| Filtros | Query string → igualdade no Mongo, com ponto para campos aninhados (`?estoque.quantidade=6`, `?itens.produto_id=...`): dinheiro (`?preco=22.00` → `preco_centavos`), ids → `ObjectId`, `true`/`false` → booleano, só dígitos → número. Chaves com `$` são recusadas (evita injeção de operadores) |
 | Regra de negócio | Em `vendas`, o cliente envia `produto_id`, `quantidade`, `opcoes` (nomes) e `observacao`. A API busca os preços no banco e calcula o `total`; qualquer preço enviado pelo cliente é ignorado. Retorna 400 se o produto não existe ou está inativo, se a opção não pertence ao produto ou se a quantidade não é inteira positiva. PATCH sem `itens` não recalcula. Não há baixa de estoque |
 | Erros | `{ "erro": "..." }` com status 400 (dados inválidos), 404 (collection ou documento inexistente), 409 (duplicidade, erro 11000 do Mongo) e 500 |
 | CORS | Pacote `cors`, liberando só a origem em `CORS_ORIGIN` |
@@ -46,7 +48,9 @@ restaurante-nosql/
 │       ├── server.ts          ← Express, rotas genéricas, CORS, erros
 │       ├── db.ts              ← conexão com o Mongo
 │       ├── env.ts             ← leitura das variáveis obrigatórias do .env
-│       ├── dinheiro.ts        ← conversão centavos ↔ "22.00"
+│       ├── dinheiro.ts        ← conversão centavos ↔ "22.00" e saída da API
+│       ├── esquemas.ts        ← esquemas zod por collection e conversão dos filtros
+│       ├── erros.ts           ← ErroHttp e tratamento de erros (400/404/409/500)
 │       ├── vendas.ts          ← montagem da venda e cálculo do total
 │       ├── tipos.ts
 │       └── seed.ts
@@ -83,7 +87,7 @@ Cada passo é mostrado e aprovado antes do seguinte.
 - [x] 1. Git do repositório, `docker-compose.yml`, esqueleto do backend (`package.json`, `tsconfig`) e Mongo rodando
 - [x] 2. Migration: testar o migrate-mongo com `.ts` (ou o runner próprio); collections e índices criados
 - [x] 3. `seed.ts` com os dados da Unidade I
-- [ ] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
+- [x] 4. `server.ts` com o CRUD genérico, a conversão de dinheiro e os erros
 - [ ] 5. Regra das `vendas` (preços do banco e cálculo do total)
 - [ ] 6. `requests.http` cobrindo todas as operações, executado contra o banco
 - [ ] 7. `scripts/crud.mongosh.js` com os comandos CRUD no mongosh, executado contra o banco
