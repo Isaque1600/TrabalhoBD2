@@ -1,9 +1,5 @@
 import type { ObjectId } from "mongodb";
 
-// Formato dos documentos no banco. Dinheiro sempre em centavos (inteiro).
-// Perfil e categoria eram tabelas na Unidade I e viraram texto livre;
-// os campos que tinham CHECK no SQL viraram uniões de literais.
-
 export interface Usuario {
   _id?: ObjectId;
   nome: string;
@@ -56,7 +52,7 @@ export type FormaPagamento = "DINHEIRO" | "DEBITO" | "CREDITO" | "PIX";
 
 export interface ItemVenda {
   produto_id: ObjectId;
-  nome: string; // cópia do nome do produto no momento da venda
+  nome: string;
   quantidade: number;
   preco_centavos: number;
   observacao?: string;
@@ -75,8 +71,6 @@ export interface Venda {
   total_centavos: number;
 }
 
-// Usuário identificado pelo cabeçalho X-Usuario-Id (middlewares/identificacao.ts).
-// Não é um documento do banco: é o que as camadas recebem sobre quem fez a requisição.
 export interface UsuarioAtual {
   _id: ObjectId;
   nome: string;

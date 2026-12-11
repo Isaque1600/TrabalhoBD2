@@ -30,13 +30,11 @@ const esquema = z.object({
 })
 type Valores = z.infer<typeof esquema>
 
-// Usuários: todos podem ver; criar, editar e excluir só Administrador e Gerente.
 export function Usuarios() {
   const { usuario: atual, privilegiado, sair, atualizarUsuarioAtual } = useUsuario()
   const { dados: usuarios, carregando, criar, atualizar, excluir } = useColecao('usuarios')
   const [editando, setEditando] = useState<Usuario | 'novo' | null>(null)
 
-  // Perfis já usados, como sugestão no campo (o perfil é texto livre na API).
   const perfis = [...new Set([...PERFIS_PRIVILEGIADOS, ...usuarios.map((u) => u.perfil)])].sort()
 
   async function salvar(valores: Valores) {

@@ -20,14 +20,11 @@ import { formatarDataHora } from '@/lib/formatacao'
 import { descreverAtendimento, descreverItem, estaFinalizada, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
 import { STATUS_VENDA, type StatusVenda, type Venda } from '@/types'
 
-const TODOS = 'todos' // o Select não aceita valor vazio
+const TODOS = 'todos'
 
-// Vendas: todos podem registrar e editar; excluir só Administrador e Gerente.
-// Venda finalizada (Entregue, Paga ou Cancelada) só muda status e pagamento.
 export function Vendas() {
   const { privilegiado } = useUsuario()
   const [status, setStatus] = useState<StatusVenda | typeof TODOS>(TODOS)
-  // Filtro feito pela API: GET /api/vendas?status=ABERTA
   const { dados: vendas, carregando, substituir, atualizar, excluir } = useColecao(
     'vendas',
     status === TODOS ? undefined : { status },
@@ -35,19 +32,18 @@ export function Vendas() {
   const { dados: produtos } = useColecao('produtos')
   const [editando, setEditando] = useState<Venda | null>(null)
 
-  // Mais recentes primeiro
   const ordenadas = [...vendas].sort((a, b) => b.data_venda.localeCompare(a.data_venda))
 
   async function salvar(corpo: CorpoVenda) {
     if (!editando) return
-    const atualizada = await substituir(editando._id, corpo) // PUT: mantém atendente e data
+    const atualizada = await substituir(editando._id, corpo)
     toast.success(`Venda atualizada: ${formatarReais(atualizada.total)}`)
     setEditando(null)
   }
 
   async function salvarFinalizada(corpo: CorpoVendaFinalizada) {
     if (!editando) return
-    await atualizar(editando._id, corpo) // PATCH: só status e forma de pagamento
+    await atualizar(editando._id, corpo)
     toast.success('Venda atualizada')
     setEditando(null)
   }

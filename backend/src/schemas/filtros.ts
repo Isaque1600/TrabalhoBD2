@@ -1,4 +1,3 @@
-// Conversão da query string em filtro de igualdade do Mongo (GET /api/<collection>).
 import type { z } from "zod";
 import { CAMPOS_DINHEIRO } from "../utils/dinheiro.js";
 import { ErroHttp } from "../utils/erro-http.js";
@@ -14,13 +13,6 @@ function converterFiltro<T>(esquema: z.ZodType<T>, valor: string, chave: string)
   return resultado.data;
 }
 
-// Query string → filtro de igualdade do Mongo. Aceita campos aninhados com ponto
-// (?estoque.quantidade=6, ?itens.produto_id=...). Conversões:
-//   dinheiro (?preco=22.00)  → preco_centavos: 2200
-//   ids (_id, *_id)          → ObjectId
-//   "true" / "false"         → booleano
-//   texto só com dígitos     → número
-// Chaves com "$" são recusadas, para evitar injeção de operadores.
 export function filtroDaQuery(query: Record<string, unknown>): Documento {
   const filtro: Documento = {};
   for (const [chave, valor] of Object.entries(query)) {

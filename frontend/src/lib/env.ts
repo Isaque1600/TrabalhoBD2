@@ -1,4 +1,3 @@
-// Variáveis lidas do .env (import.meta.env), sem valor padrão embutido.
 // O Vite troca cada import.meta.env.VITE_* pelo valor no build, então o acesso
 // precisa ser estático (não dá para iterar sobre nomes).
 const obrigatorias = {

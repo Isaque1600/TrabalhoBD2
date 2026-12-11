@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 
-// Rótulo, controle e mensagem de erro de um campo de formulário.
 export function Campo({
   id,
   rotulo,

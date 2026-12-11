@@ -1,6 +1,3 @@
-// Raiz da API: configura o Express, liga o router e sobe o servidor.
-// As rotas ficam em routes/; o caminho de uma requisição é
-// routes → controller → service → repository → MongoDB.
 import cors from "cors";
 import express from "express";
 import { rotaNaoEncontrada, tratarErros } from "./middlewares/erros.js";

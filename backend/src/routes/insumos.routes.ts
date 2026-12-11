@@ -4,7 +4,6 @@ import { insumosService } from "../services/insumos.service.js";
 
 const controller = crudController(insumosService);
 
-// /api/insumos
 export const insumosRoutes = Router()
   .get("/", controller.listar)
   .get("/:id", controller.buscar)

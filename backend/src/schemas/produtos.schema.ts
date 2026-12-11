@@ -20,7 +20,6 @@ const camposProduto = {
   ficha_tecnica: z.array(itemFichaTecnica),
 };
 
-// POST e PUT: documento completo. PATCH: só os campos enviados.
 export const criarProduto = z
   .object({
     ...camposProduto,

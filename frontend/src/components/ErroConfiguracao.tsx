@@ -1,6 +1,5 @@
 import { variaveisFaltando } from '@/lib/env'
 
-// Sem as variáveis obrigatórias do .env, mostra o erro em vez de uma tela quebrada.
 export function ErroConfiguracao() {
   return (
     <main className="flex min-h-svh items-center justify-center p-8">

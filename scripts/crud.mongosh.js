@@ -1,26 +1,12 @@
-// Comandos CRUD do MongoDB (mongosh) para o banco do restaurante.
-//
-// Rodar com o banco já migrado e populado (npm run migrate && npm run seed).
-// A pasta scripts/ é montada no container em /scripts (docker-compose.yml):
-//   docker exec restaurante-mongo mongosh restaurante_db --quiet /scripts/crud.mongosh.js
-// Ou, dentro do mongosh (docker exec -it restaurante-mongo mongosh restaurante_db):
-//   load("/scripts/crud.mongosh.js")
-//
-// O script cria documentos de demonstração e os remove no fim, então pode ser
-// rodado várias vezes sem alterar os dados do seed.
-// Dinheiro é guardado como inteiro em centavos: 2490 = R$ 24,90.
-
 const titulo = (texto) => print(`\n==================== ${texto}`);
 const passo = (texto) => print(`\n--- ${texto}`);
 const COLECOES = ["usuarios", "produtos", "insumos", "vendas"];
 
-// Remove sobras de uma execução anterior interrompida.
 db.vendas.deleteMany({ "atendente.nome": "Gabriela Nunes" });
 db.produtos.deleteMany({ nome: { $in: ["X-Salada", "Batata Frita"] } });
 db.insumos.deleteMany({ nome: { $in: ["Alface", "Batata"] } });
 db.usuarios.deleteMany({ email: "gabriela@restaurante.com" });
 
-// ============================================================ estrutura
 titulo("ESTRUTURA DO BANCO");
 
 passo("Banco atual e collections");
@@ -35,7 +21,6 @@ for (const c of COLECOES) {
 passo("Quantidade de documentos");
 for (const c of COLECOES) print(`${c}: ${db.getCollection(c).countDocuments()}`);
 
-// ============================================================ create
 titulo("CREATE (inserção)");
 
 passo("insertOne: usuário (texto, booleano e data)");
@@ -87,7 +72,7 @@ const produtos = db.produtos.insertMany([
   },
   {
     nome: "Batata Frita",
-    categoria: "Porções", // sem descrição: os documentos não precisam ter os mesmos campos
+    categoria: "Porções",
     preco_centavos: 1500,
     ativo: true,
     opcoes: [],
@@ -99,7 +84,6 @@ const xSaladaId = produtos.insertedIds[0];
 const batataFritaId = produtos.insertedIds[1];
 
 passo("insertOne: venda de balcão (sem mesa) com itens embutidos, cópia dos preços e referências");
-// total = 2 × (24,90 + 4,00) + 1 × 15,00 = 72,80
 const venda = db.vendas.insertOne({
   atendente: { usuario_id: usuario.insertedId, nome: "Gabriela Nunes" },
   data_venda: new Date(),
@@ -120,7 +104,6 @@ const venda = db.vendas.insertOne({
 });
 printjson(db.vendas.findOne({ _id: venda.insertedId }));
 
-// ============================================================ read
 titulo("READ (consulta)");
 
 passo("find por igualdade, com projeção: nome e preço das pizzas");
@@ -178,7 +161,6 @@ printjson(
     .toArray(),
 );
 
-// ============================================================ update
 titulo("UPDATE (atualização)");
 
 passo("updateOne com $set: novo preço do X-Salada (R$ 26,00)");
@@ -221,7 +203,6 @@ db.usuarios.replaceOne(
 );
 printjson(db.usuarios.findOne({ _id: usuario.insertedId }));
 
-// ============================================================ delete
 titulo("DELETE (exclusão)");
 
 passo("deleteOne: exclui a venda de demonstração");

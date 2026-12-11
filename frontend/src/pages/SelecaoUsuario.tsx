@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useColecao } from '@/hooks/useColecao'
 import { PERFIS_PRIVILEGIADOS, type Usuario } from '@/types'
 
-// Tela inicial: escolha de quem está usando o sistema (sem login).
 export function SelecaoUsuario({ aoEscolher }: { aoEscolher: (usuario: Usuario) => void }) {
   const { dados: usuarios, carregando, recarregar } = useColecao('usuarios', { ativo: 'true' })
 

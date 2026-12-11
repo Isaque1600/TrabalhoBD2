@@ -1,6 +1,5 @@
 import { TableCell, TableRow } from '@/components/ui/table'
 
-// Linha mostrada quando a lista não tem nenhum documento.
 export function LinhaVazia({ colunas, mensagem }: { colunas: number; mensagem: string }) {
   return (
     <TableRow>

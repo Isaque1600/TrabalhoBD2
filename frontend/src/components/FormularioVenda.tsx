@@ -20,15 +20,7 @@ import { formatarReais, multiplicarReais, somarReais } from '@/lib/dinheiro'
 import { ROTULO_ATENDIMENTO, ROTULO_PAGAMENTO, ROTULO_STATUS } from '@/lib/vendas'
 import { FORMAS_PAGAMENTO, STATUS_VENDA, TIPOS_ATENDIMENTO, type Opcao, type Produto, type Venda } from '@/types'
 
-// Formulário de venda, usado na página /vendas/nova e no Dialog de edição de
-// uma venda que ainda não foi finalizada.
-//
-// Preços: o front só mostra; quem define é a API, com os valores do banco.
-// Nada de preço é enviado. A tela usa as mesmas regras da API para mostrar o
-// total: item que já estava na venda mantém o preço registrado; produto novo
-// (ou trocado) e adicional novo entram pelo preço atual do cadastro.
-
-export const SEM_PAGAMENTO = 'nenhuma' // o Select não aceita valor vazio
+export const SEM_PAGAMENTO = 'nenhuma'
 const INTEIRO_POSITIVO = /^[1-9]\d*$/
 
 const esquema = z
@@ -44,7 +36,6 @@ const esquema = z
           quantidade: z.string().regex(INTEIRO_POSITIVO, 'inteiro maior que zero'),
           observacao: z.string(),
           opcoes: z.array(z.object({ nome: z.string() })),
-          // Só para exibir: o que estava registrado na venda (vazio em item novo)
           nome_registrado: z.string(),
           preco_registrado: z.string(),
           opcoes_registradas: z.array(z.object({ nome: z.string(), preco_adicional: z.string() })),
@@ -53,7 +44,6 @@ const esquema = z
       .min(1, 'a venda precisa de ao menos um item'),
   })
   .superRefine((venda, ctx) => {
-    // Regras da Unidade I (a API confere de novo)
     if (venda.tipo_atendimento === 'MESA' && !INTEIRO_POSITIVO.test(venda.mesa.trim())) {
       ctx.addIssue({ code: 'custom', path: ['mesa'], message: 'obrigatória no atendimento em mesa' })
     }
@@ -74,7 +64,6 @@ const ITEM_VAZIO: ValoresItem = {
   opcoes_registradas: [],
 }
 
-// Preço unitário e adicionais como a API vai calcular (registrado ou atual).
 function precoDoItem(item: ValoresItem, produto: Produto | undefined): string | null {
   return item.preco_registrado || produto?.preco || null
 }
@@ -87,7 +76,6 @@ function precoDoAdicional(item: ValoresItem, produto: Produto | undefined, nome:
   )
 }
 
-// Subtotal: quantidade × (preço + adicionais); null enquanto o item está incompleto.
 function subtotal(item: ValoresItem | undefined, produto: Produto | undefined): string | null {
   if (!item || !INTEIRO_POSITIVO.test(item.quantidade)) return null
   const valores = [precoDoItem(item, produto), ...(item.opcoes ?? []).map((o) => precoDoAdicional(item, produto, o.nome))]
@@ -95,7 +83,6 @@ function subtotal(item: ValoresItem | undefined, produto: Produto | undefined): 
   return multiplicarReais(somarReais(valores as string[]), Number(item.quantidade))
 }
 
-// Corpo enviado à API (POST na criação, PUT na edição): sem nenhum preço.
 function paraApi(valores: Valores) {
   return {
     tipo_atendimento: valores.tipo_atendimento,
@@ -225,7 +212,6 @@ export function FormularioVenda({
   )
 }
 
-// Select ligado a um campo do formulário, com pares [valor, rótulo].
 function SelectSimples({
   control,
   nome,
@@ -278,15 +264,13 @@ function CamposItem({
   erros?: ErrosItem
   aoRemover?: () => void
 }) {
-  const item = useWatch({ control, name: `itens.${indice}` }) ?? ITEM_VAZIO // vazio por um instante ao remover
+  const item = useWatch({ control, name: `itens.${indice}` }) ?? ITEM_VAZIO
   const adicionais = useFieldArray({ control, name: `itens.${indice}.opcoes` })
   const produto = produtos.find((p) => p._id === item.produto_id)
 
-  // Produtos que podem ser escolhidos: os ativos e o que o item já tem (mesmo inativo ou excluído).
   const escolhiveis = produtos.filter((p) => p.ativo || p._id === item.produto_id)
   const semCadastro = item.produto_id && !produto
 
-  // Adicionais que ainda podem entrar: os do produto e os já registrados no item, menos os escolhidos.
   const escolhidos = new Set((item.opcoes ?? []).map((o) => o.nome))
   const disponiveis: Opcao[] = [...(item.opcoes_registradas ?? []), ...(produto?.opcoes ?? [])].filter(
     (o, i, lista) => !escolhidos.has(o.nome) && lista.findIndex((x) => x.nome === o.nome) === i,
@@ -305,7 +289,6 @@ function CamposItem({
               <Select
                 value={field.value}
                 onValueChange={(id) => {
-                  // Produto trocado: entra pelo preço atual e sem adicionais (a API faz o mesmo)
                   field.onChange(id)
                   adicionais.replace([])
                   setValue(`itens.${indice}.nome_registrado`, '')
@@ -341,7 +324,6 @@ function CamposItem({
         </Field>
       </div>
 
-      {/* Adicionais: escolhidos num select e listados com opção de remover */}
       <div className="space-y-2">
         <Select
           value=""

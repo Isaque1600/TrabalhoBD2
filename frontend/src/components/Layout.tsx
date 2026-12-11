@@ -49,12 +49,10 @@ const GRUPOS: { titulo: string; links: Link[] }[] = [
 
 const TODOS_OS_LINKS = GRUPOS.flatMap((g) => g.links)
 
-// Blocos do topo e do rodapé: com a sidebar recolhida, o texto some e o ícone fica centralizado.
 const BLOCO_RECOLHIVEL =
   'flex h-12 items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
 const SOME_RECOLHIDA = 'group-data-[collapsible=icon]:hidden'
 
-// Sidebar (recolhível no desktop, gaveta no celular) e a página atual no <Outlet />.
 export function Layout() {
   const { pathname } = useLocation()
   const atual = TODOS_OS_LINKS.find((l) => matchPath({ path: l.para, end: l.exato ?? false }, pathname))
@@ -84,7 +82,6 @@ function MenuLateral() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        {/* Recolhida: só o ícone, centralizado */}
         <div className={BLOCO_RECOLHIVEL}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <UtensilsCrossed className="size-4" />

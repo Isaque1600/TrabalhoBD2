@@ -1,6 +1,3 @@
-// Regras comuns do CRUD: valida a entrada com zod, verifica os privilégios do
-// usuário e chama o repository. Não conhece HTTP: recebe dados e devolve
-// documentos no formato do banco (a conversão para a API fica no controller).
 import type { Document, ObjectId } from "mongodb";
 import type { z } from "zod";
 import type { Repositorio } from "../repositories/base.repository.js";
@@ -13,13 +10,13 @@ import { alteraPrecos } from "../utils/privilegios.js";
 export interface ConfiguracaoColecao {
   nome: string;
   repositorio: Repositorio;
-  criar: z.ZodType<Documento>; // POST e PUT: documento completo
-  atualizar: z.ZodType<Documento>; // PATCH: só os campos enviados
-  aoCriar?: () => Documento; // campos gerados pelo servidor no POST
-  preservarNoPut?: string[]; // campos do servidor mantidos quando o PUT substitui o documento
-  escritaExigePrivilegio?: boolean; // POST, PUT, PATCH e DELETE só para Administrador e Gerente
-  precoExigePrivilegio?: boolean; // definir ou alterar preços só para Administrador e Gerente
-  exclusaoExigePrivilegio?: boolean; // DELETE só para Administrador e Gerente
+  criar: z.ZodType<Documento>;
+  atualizar: z.ZodType<Documento>;
+  aoCriar?: () => Documento;
+  preservarNoPut?: string[];
+  escritaExigePrivilegio?: boolean;
+  precoExigePrivilegio?: boolean;
+  exclusaoExigePrivilegio?: boolean;
 }
 
 export class CrudService {
@@ -29,19 +26,16 @@ export class CrudService {
     return this.config.repositorio;
   }
 
-  // Read: lista, com filtros de igualdade pela query string.
   listar(query: Record<string, unknown>): Promise<Document[]> {
     return this.repositorio.listar(filtroDaQuery(query));
   }
 
-  // Read: um documento.
   async buscar(id: ObjectId): Promise<Document> {
     const documento = await this.repositorio.buscarPorId(id);
     if (!documento) throw this.naoEncontrado(id);
     return documento;
   }
 
-  // Create.
   async criar(usuario: UsuarioAtual, corpo: unknown): Promise<Document> {
     const dados = this.config.criar.parse(corpo);
     this.verificarPrivilegio(usuario, "escrita", dados, null);
@@ -49,7 +43,6 @@ export class CrudService {
     return this.repositorio.inserir(documento);
   }
 
-  // Update (PUT): substitui o documento inteiro, mantendo os campos gerados pelo servidor.
   async substituir(usuario: UsuarioAtual, id: ObjectId, corpo: unknown): Promise<Document> {
     const dados = this.config.criar.parse(corpo);
     const atual = await this.buscar(id);
@@ -63,7 +56,6 @@ export class CrudService {
     return atualizado;
   }
 
-  // Update (PATCH): altera só os campos enviados.
   async atualizar(usuario: UsuarioAtual, id: ObjectId, corpo: unknown): Promise<Document> {
     const dados = this.config.atualizar.parse(corpo);
     const atual = await this.buscar(id);
@@ -74,15 +66,11 @@ export class CrudService {
     return atualizado;
   }
 
-  // Delete.
   async excluir(usuario: UsuarioAtual, id: ObjectId): Promise<void> {
     this.verificarPrivilegio(usuario, "exclusao", null, null);
     if (!(await this.repositorio.excluir(id))) throw this.naoEncontrado(id);
   }
 
-  // Converte a entrada validada no documento a gravar. Por padrão passa direto;
-  // vendas.service.ts sobrescreve, porque os preços e o total dependem do banco.
-  // No PATCH (parcial), devolve só os campos do $set.
   protected async montar(
     _usuario: UsuarioAtual,
     dados: Documento,
@@ -92,9 +80,6 @@ export class CrudService {
     return dados;
   }
 
-  // Administrador e Gerente podem tudo. Os demais perfis não escrevem em collections
-  // restritas (usuarios), não excluem vendas e não definem nem alteram preços
-  // em produtos e insumos. (Nas vendas, preços enviados são ignorados para todos.)
   private verificarPrivilegio(
     usuario: UsuarioAtual,
     operacao: "escrita" | "exclusao",

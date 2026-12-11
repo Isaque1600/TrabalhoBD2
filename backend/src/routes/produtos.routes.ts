@@ -4,7 +4,6 @@ import { produtosService } from "../services/produtos.service.js";
 
 const controller = crudController(produtosService);
 
-// /api/produtos
 export const produtosRoutes = Router()
   .get("/", controller.listar)
   .get("/:id", controller.buscar)

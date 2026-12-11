@@ -1,5 +1,3 @@
-// Regras de privilégio: Administrador e Gerente podem tudo; os demais perfis
-// não definem nem alteram preços em produtos e insumos (ver services/crud.service.ts).
 import { ObjectId, type Document } from "mongodb";
 
 export const PERFIS_PRIVILEGIADOS = ["Administrador", "Gerente"];
@@ -8,9 +6,6 @@ export function ehPrivilegiado(perfil: string): boolean {
   return PERFIS_PRIVILEGIADOS.includes(perfil);
 }
 
-// Valores de dinheiro de um documento (formato do banco) com um caminho estável.
-// Itens de array com "nome" usam o nome como chave, para comparar opções pelo nome:
-//   preco_centavos, opcoes[Bacon extra].preco_adicional_centavos
 function valoresDeDinheiro(valor: unknown, caminho = "", saida = new Map<string, number>()): Map<string, number> {
   if (Array.isArray(valor)) {
     valor.forEach((item: unknown, indice) => {
@@ -27,8 +22,6 @@ function valoresDeDinheiro(valor: unknown, caminho = "", saida = new Map<string,
   return saida;
 }
 
-// true se "novo" define algum preço que não existia em "atual" ou que tinha outro valor.
-// Remover uma opção não conta como alterar preço.
 export function alteraPrecos(novo: Document, atual: Document | null): boolean {
   const antes = atual ? valoresDeDinheiro(atual) : new Map<string, number>();
   for (const [caminho, valor] of valoresDeDinheiro(novo)) {

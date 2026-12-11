@@ -1,13 +1,9 @@
-// Entrada das vendas: o cliente envia só os produtos, as quantidades e os nomes
-// das opções. Nome, preços, atendente e total são preenchidos pelo vendas.service.ts.
 import { z } from "zod";
 import { MSG_PATCH_VAZIO, naoVazio, texto, zObjectId } from "./comuns.js";
 
 const itemEntrada = z.object({
   produto_id: zObjectId,
   quantidade: z.number().int().positive(),
-  // Só os nomes das opções ("Bacon extra"); o preço vem do banco. Um "preco" no
-  // item não faz parte do esquema e é descartado pelo zod.
   opcoes: z
     .array(texto)
     .default([])
@@ -26,7 +22,6 @@ const camposVenda = {
   itens: z.array(itemEntrada).min(1, "a venda precisa de ao menos um item"),
 };
 
-// POST e PUT: documento completo. PATCH: só os campos enviados.
 export const criarVenda = z.object({
   ...camposVenda,
   data_venda: camposVenda.data_venda.optional(),

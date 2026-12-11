@@ -1,6 +1,3 @@
-// Identificação do usuário pelo cabeçalho X-Usuario-Id.
-// Não há login: é uma simplificação aceita para o trabalho acadêmico, e não
-// oferece segurança real (qualquer um pode enviar o id de outro usuário).
 import type { Request, RequestHandler } from "express";
 import { usuariosRepository } from "../repositories/usuarios.repository.js";
 import { zObjectId } from "../schemas/comuns.js";
@@ -16,8 +13,6 @@ declare global {
   }
 }
 
-// A tela de seleção do front lista os usuários antes de alguém ser escolhido.
-// Montado sob /api, então req.path é "/usuarios".
 function rotaAberta(req: Request): boolean {
   return req.method === "GET" && req.path.replace(/\/$/, "") === "/usuarios";
 }

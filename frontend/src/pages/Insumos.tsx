@@ -32,11 +32,8 @@ const esquema = z.object({
 })
 type Valores = z.input<typeof esquema>
 
-// Estoque no mínimo ou abaixo dele (como a vw_estoque_baixo da Unidade I).
 const estoqueBaixo = (insumo: Insumo) => insumo.estoque.quantidade <= insumo.estoque.quantidade_minima
 
-// Insumos: todos podem editar e excluir; criar e mudar o custo só Administrador
-// e Gerente (criar um insumo conta como definir preço).
 export function Insumos() {
   const { privilegiado } = useUsuario()
   const { dados: insumos, carregando, criar, atualizar, excluir } = useColecao('insumos')
@@ -47,7 +44,6 @@ export function Insumos() {
     const corpo = {
       nome: valores.nome,
       unidade: valores.unidade,
-      // sem privilégio o custo não é enviado (a API recusaria a alteração)
       ...(privilegiado && { custo_unitario: lerReais(valores.custo_unitario) }),
       estoque: {
         quantidade: lerNumero(valores.quantidade),

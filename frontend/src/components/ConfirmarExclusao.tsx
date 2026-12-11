@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
-// Botão "Excluir" que pede confirmação antes de chamar aoConfirmar.
 export function ConfirmarExclusao({ descricao, aoConfirmar }: { descricao: string; aoConfirmar: () => Promise<void> }) {
   const [aberto, setAberto] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
@@ -49,7 +48,7 @@ export function ConfirmarExclusao({ descricao, aoConfirmar }: { descricao: strin
             variant="destructive"
             disabled={excluindo}
             onClick={(evento) => {
-              evento.preventDefault() // fecha só depois que a exclusão der certo
+              evento.preventDefault()
               void confirmar()
             }}
           >

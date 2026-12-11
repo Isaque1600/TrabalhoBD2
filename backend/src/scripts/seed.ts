@@ -1,6 +1,3 @@
-// Popula o banco com os dados de teste da Unidade I (01_schema_dados.sql).
-// Os dados abaixo usam nomes no lugar de ids; o script troca os nomes pelos
-// ObjectId gerados na inserção. Rode antes: npm run migrate.
 import type { Db, ObjectId } from "mongodb";
 import { conectar, desconectar } from "../utils/db.js";
 import type {
@@ -15,8 +12,6 @@ import type {
   Venda,
 } from "../types/documentos.js";
 import { calcularTotalCentavos } from "../services/vendas.service.js";
-
-// ---------------------------------------------------------------- dados
 
 const usuarios: [nome: string, email: string, perfil: string][] = [
   ["Ana Souza", "ana@restaurante.com", "Administrador"],
@@ -162,7 +157,6 @@ interface VendaSeed {
   itens: [produto: string, quantidade: number, opcoes?: string[]][];
 }
 
-// Os preços dos itens não aparecem aqui: vêm do produto, como na regra da API.
 const vendas: VendaSeed[] = [
   {
     atendente: "diego@restaurante.com", data: "2026-09-05T12:10",
@@ -216,8 +210,6 @@ const vendas: VendaSeed[] = [
   },
 ];
 
-// ---------------------------------------------------------------- script
-
 const COLECOES = ["usuarios", "produtos", "insumos", "vendas"] as const;
 
 function buscar<T>(mapa: Map<string, T>, chave: string, descricao: string): T {
@@ -240,7 +232,6 @@ async function semear(db: Db): Promise<void> {
 
   const agora = new Date();
 
-  // usuários
   const docsUsuarios: Usuario[] = usuarios.map(([nome, email, perfil]) => ({
     nome, email, perfil, ativo: true, criado_em: agora,
   }));
@@ -249,7 +240,6 @@ async function semear(db: Db): Promise<void> {
     docsUsuarios.map((u, i) => [u.email, { usuario_id: resUsuarios.insertedIds[i]!, nome: u.nome }]),
   );
 
-  // insumos, com o estoque embutido
   const docsInsumos: Insumo[] = insumos.map(([nome, unidade, custo, quantidade, minima]) => ({
     nome,
     unidade,
@@ -261,7 +251,6 @@ async function semear(db: Db): Promise<void> {
     docsInsumos.map((ins, i) => [ins.nome, resInsumos.insertedIds[i]!]),
   );
 
-  // produtos, com opções e ficha técnica embutidas
   const docsProdutos: Produto[] = produtos.map((p) => ({
     nome: p.nome,
     descricao: p.descricao,
@@ -279,7 +268,6 @@ async function semear(db: Db): Promise<void> {
     docsProdutos.map((p, i) => [p.nome, { ...p, _id: resProdutos.insertedIds[i]! }]),
   );
 
-  // vendas: preços copiados do produto e total calculado
   const docsVendas: Venda[] = vendas.map((v) => {
     const itens: ItemVenda[] = v.itens.map(([nomeProduto, quantidade, nomesOpcoes = []]) => {
       const produto = buscar(produtoPorNome, nomeProduto, "Produto");
@@ -293,7 +281,6 @@ async function semear(db: Db): Promise<void> {
       };
     });
 
-    // Campos opcionais só entram quando existem: no SQL eles ficavam NULL.
     return {
       atendente: buscar(usuarioPorEmail, v.atendente, "Usuário"),
       data_venda: new Date(`${v.data}:00-03:00`),

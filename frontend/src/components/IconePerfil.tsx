@@ -1,7 +1,6 @@
 import { Briefcase, ChefHat, HandPlatter, ShieldUser, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-// O perfil é texto livre na API; os conhecidos ganham um ícone próprio.
 const ICONES: Record<string, LucideIcon> = {
   Administrador: ShieldUser,
   Gerente: Briefcase,

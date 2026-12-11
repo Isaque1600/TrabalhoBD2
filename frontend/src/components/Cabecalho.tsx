@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-// Título da página, descrição e ações (botões, filtros) à direita.
 export function Cabecalho({ titulo, descricao, children }: { titulo: string; descricao?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">

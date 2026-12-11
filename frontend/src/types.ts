@@ -1,7 +1,3 @@
-// Formato dos documentos como a API devolve (ver backend/src/tipos.ts):
-// ids e datas em texto, dinheiro como string "22.00" (sem o sufixo _centavos).
-// Os tipos são escritos de novo aqui, sem compartilhar código com o backend.
-
 export type Dinheiro = string
 
 export const PERFIS_PRIVILEGIADOS = ['Administrador', 'Gerente']
@@ -57,7 +53,7 @@ export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number]
 
 export interface ItemVenda {
   produto_id: string
-  nome: string // cópia do nome do produto no momento da venda
+  nome: string
   quantidade: number
   preco: Dinheiro
   observacao?: string

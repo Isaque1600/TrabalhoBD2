@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import { API_URL } from '@/lib/env'
 import { limparUsuarioId, obterUsuarioId } from '@/lib/usuarioAtual'
 
-// Erro de uma chamada à API, já com a mensagem em português do campo { erro }.
 export class ErroApi extends Error {
   readonly status?: number
 
@@ -16,17 +15,12 @@ export class ErroApi extends Error {
 
 export const api = axios.create({ baseURL: API_URL })
 
-// Identificação: o usuário escolhido vai no cabeçalho de toda requisição.
 api.interceptors.request.use((config) => {
   const usuarioId = obterUsuarioId()
   if (usuarioId) config.headers.set('X-Usuario-Id', usuarioId)
   return config
 })
 
-// Erros: a API responde { "erro": "..." }; a mensagem vira um toast e a
-// promessa é rejeitada com ErroApi, para a tela decidir o que fazer depois
-// (por exemplo, manter o formulário aberto). Num 401 o usuário guardado não
-// vale mais (foi excluído): ele é esquecido e o app volta para a seleção.
 api.interceptors.response.use(
   (resposta) => resposta,
   (erro: unknown) => {

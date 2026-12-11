@@ -5,15 +5,11 @@ import { assinarUsuarioId, limparUsuarioId, obterUsuarioId, salvarUsuarioId } fr
 import { SelecaoUsuario } from '@/pages/SelecaoUsuario'
 import { PERFIS_PRIVILEGIADOS, type Usuario } from '@/types'
 
-// Resultado da conferência do id guardado: a que id se refere e o usuário achado.
 interface Verificacao {
   id: string
   usuario: Usuario | null
 }
 
-// Mostra a tela de seleção enquanto não houver usuário; depois, os filhos.
-// O id guardado no localStorage é conferido na lista de usuários ativos: se o
-// usuário foi excluído ou desativado, ele é esquecido e volta a seleção.
 export function ProvedorUsuario({ children }: { children: ReactNode }) {
   const id = useSyncExternalStore(assinarUsuarioId, obterUsuarioId)
   const [verificacao, setVerificacao] = useState<Verificacao | null>(null)
@@ -29,7 +25,6 @@ export function ProvedorUsuario({ children }: { children: ReactNode }) {
         if (atual) setVerificacao({ id, usuario })
       })
       .catch(() => {
-        // API fora do ar: mantém o id guardado e mostra a seleção (com o erro)
         if (atual) setVerificacao({ id, usuario: null })
       })
     return () => {
@@ -55,7 +50,7 @@ export function ProvedorUsuario({ children }: { children: ReactNode }) {
   )
 
   function entrar(escolhido: Usuario) {
-    setVerificacao({ id: escolhido._id, usuario: escolhido }) // já veio da lista de ativos
+    setVerificacao({ id: escolhido._id, usuario: escolhido })
     salvarUsuarioId(escolhido._id)
   }
 

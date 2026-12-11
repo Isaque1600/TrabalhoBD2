@@ -1,7 +1,5 @@
 import type { Db } from "mongodb";
 
-// Sem $jsonSchema de propósito: os documentos continuam flexíveis.
-// A migration só cria as collections e os índices únicos que evitam duplicidade.
 const COLECOES = ["usuarios", "produtos", "insumos", "vendas"] as const;
 
 const INDICES_UNICOS = [

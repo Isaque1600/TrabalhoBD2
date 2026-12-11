@@ -1,5 +1,3 @@
-// Router central: junta as rotas das 4 collections sob /api.
-// Toda rota passa antes pela identificação do usuário (X-Usuario-Id).
 import { Router } from "express";
 import { identificar } from "../middlewares/identificacao.js";
 import { insumosRoutes } from "./insumos.routes.js";

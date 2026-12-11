@@ -7,7 +7,6 @@ class ProdutosRepository extends BaseRepository<Produto> {
     super("produtos");
   }
 
-  // Produtos dos itens de uma venda, numa única consulta (vendas.service.ts).
   async buscarPorIds(ids: ObjectId[]): Promise<WithId<Produto>[]> {
     return this.listar({ _id: { $in: ids } });
   }

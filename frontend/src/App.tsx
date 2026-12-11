@@ -4,7 +4,6 @@ import { Layout } from '@/components/Layout'
 import { ProvedorUsuario } from '@/components/ProvedorUsuario'
 import { Skeleton } from '@/components/ui/skeleton'
 
-// Cada página vira um arquivo JS separado, baixado só quando a rota é aberta.
 const Vendas = lazy(() => import('@/pages/Vendas').then((m) => ({ default: m.Vendas })))
 const NovaVenda = lazy(() => import('@/pages/NovaVenda').then((m) => ({ default: m.NovaVenda })))
 const Produtos = lazy(() => import('@/pages/Produtos').then((m) => ({ default: m.Produtos })))

@@ -8,6 +8,5 @@ const camposUsuario = {
   ativo: z.boolean(),
 };
 
-// POST e PUT: documento completo. PATCH: só os campos enviados.
 export const criarUsuario = z.object({ ...camposUsuario, ativo: camposUsuario.ativo.default(true) });
 export const atualizarUsuario = z.object(camposUsuario).partial().refine(naoVazio, MSG_PATCH_VAZIO);

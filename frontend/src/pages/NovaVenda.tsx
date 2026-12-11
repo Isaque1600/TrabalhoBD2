@@ -9,8 +9,6 @@ import { useUsuario } from '@/lib/contextoUsuario'
 import { formatarReais } from '@/lib/dinheiro'
 import type { Venda } from '@/types'
 
-// Registro de uma venda. O atendente é o usuário atual (a API usa o X-Usuario-Id)
-// e a data é a do momento do registro.
 export function NovaVenda() {
   const { usuario } = useUsuario()
   const { dados: produtos, carregando } = useColecao('produtos')

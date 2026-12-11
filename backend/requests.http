@@ -1,22 +1,9 @@
-# Requisições da API do restaurante (extensão REST Client do VS Code).
-#
-# Antes: docker compose up -d → npm run migrate → npm run seed → npm run dev
-# Rode as requisições EM ORDEM, de cima para baixo: as primeiras buscam os ids
-# (que mudam a cada seed) e as seguintes reaproveitam as respostas.
-# O título de cada requisição começa com o status HTTP esperado.
-#
-# Toda rota exige o cabeçalho X-Usuario-Id de um usuário ativo, exceto
-# GET /api/usuarios (usado pela tela de seleção de usuário do front).
-# Administrador e Gerente são privilegiados: alteram preços, usuários e excluem vendas.
-
 @api = http://localhost:3000/api
 @json = application/json
 
 @admin = {{ana.response.body.$[0]._id}}
 @gerente = {{bruno.response.body.$[0]._id}}
 @garcom = {{diego.response.body.$[0]._id}}
-
-############################################################ identificação
 
 ### 200 – Tela de seleção: lista os usuários ativos (rota aberta, sem cabeçalho)
 GET {{api}}/usuarios?ativo=true
@@ -39,8 +26,6 @@ GET {{api}}/produtos
 ### 401 – Cabeçalho com usuário inexistente
 GET {{api}}/produtos
 X-Usuario-Id: 000000000000000000000000
-
-############################################################ usuarios
 
 ### 201 – CREATE: administradora cadastra usuário (campos extras como "senha" são descartados)
 # @name novoUsuario
@@ -115,8 +100,6 @@ X-Usuario-Id: {{admin}}
 GET {{api}}/usuarios/{{novoUsuario.response.body.$._id}}
 X-Usuario-Id: {{admin}}
 
-############################################################ insumos
-
 ### 201 – CREATE: insumo com o estoque embutido (custo em reais, como texto)
 # @name novoInsumo
 POST {{api}}/insumos
@@ -178,8 +161,6 @@ X-Usuario-Id: {{gerente}}
 Content-Type: {{json}}
 
 { "nome": "Caixa de ovos", "unidade": "CX", "custo_unitario": "15.00", "estoque": { "quantidade": -1, "quantidade_minima": 0 } }
-
-############################################################ produtos
 
 ### 201 – CREATE: produto com arrays embutidos (opções e ficha técnica referenciando insumos)
 # @name novoProduto
@@ -272,8 +253,6 @@ Content-Type: {{json}}
   "opcoes": [{ "nome": "A", "preco_adicional": "1.00" }, { "nome": "A", "preco_adicional": "1.00" }],
   "ficha_tecnica": [{ "insumo_id": "xyz", "quantidade": 1 }]
 }
-
-############################################################ vendas
 
 ### 200 – Busca o X-Burger para usar na venda
 # @name xburger
@@ -446,8 +425,6 @@ X-Usuario-Id: {{admin}}
 ### 204 – DELETE: administradora exclui a venda do gerente
 DELETE {{api}}/vendas/{{vendaGerente.response.body.$._id}}
 X-Usuario-Id: {{admin}}
-
-############################################################ limpeza e erros gerais
 
 ### 204 – DELETE: remove o produto de teste
 DELETE {{api}}/produtos/{{novoProduto.response.body.$._id}}

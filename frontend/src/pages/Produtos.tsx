@@ -37,9 +37,6 @@ const esquema = z.object({
 })
 type Valores = z.infer<typeof esquema>
 
-// Produtos: todos podem editar nome, descrição, categoria e ativo, e excluir;
-// criar, mudar o preço e mexer nas opções (que têm preço) só Administrador e Gerente.
-// A ficha técnica aparece só para leitura.
 export function Produtos() {
   const { privilegiado } = useUsuario()
   const { dados: produtos, carregando, criar, atualizar, excluir } = useColecao('produtos')
@@ -55,7 +52,6 @@ export function Produtos() {
       categoria: valores.categoria,
       ativo: valores.ativo,
       ...((valores.descricao || editando !== 'novo') && { descricao: valores.descricao }),
-      // sem privilégio, preço e opções não são enviados (a API recusaria a alteração)
       ...(privilegiado && {
         preco: lerReais(valores.preco),
         opcoes: valores.opcoes.map((o) => ({ nome: o.nome.trim(), preco_adicional: lerReais(o.preco_adicional) })),
@@ -172,7 +168,6 @@ export function Produtos() {
   )
 }
 
-// Insumos usados por unidade do produto (só leitura).
 function FichaTecnica({ produto, insumos }: { produto: Produto; insumos: Insumo[] }) {
   if (produto.ficha_tecnica.length === 0) {
     return <p className="text-sm text-muted-foreground">Este produto não tem ficha técnica.</p>

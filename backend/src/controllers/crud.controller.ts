@@ -1,6 +1,3 @@
-// Controller genérico: as 4 collections tratam o HTTP do mesmo jeito.
-// Lê a requisição (id, corpo, query e usuário), chama o service da collection
-// e responde com o status e o documento convertido para o formato da API.
 import type { Request, RequestHandler } from "express";
 import type { ObjectId } from "mongodb";
 import { usuarioDa } from "../middlewares/identificacao.js";

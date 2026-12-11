@@ -27,8 +27,6 @@ export interface CorpoVendaFinalizada {
   forma_pagamento?: Exclude<Valores['forma_pagamento'], typeof SEM_PAGAMENTO>
 }
 
-// Venda finalizada: os itens aparecem só para leitura; muda apenas o status
-// (entre Entregue, Paga e Cancelada) e a forma de pagamento, por PATCH.
 export function FormularioVendaFinalizada({
   venda,
   aoSalvar,
@@ -48,7 +46,6 @@ export function FormularioVendaFinalizada({
     },
   })
 
-  // O PATCH não remove campos: se a venda já tem pagamento, não oferece "Não informado".
   const formas: [string, string][] = [
     ...(venda.forma_pagamento ? [] : [[SEM_PAGAMENTO, 'Não informado'] as [string, string]]),
     ...FORMAS_PAGAMENTO.map((f): [string, string] => [f, ROTULO_PAGAMENTO[f]]),
