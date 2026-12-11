@@ -5,6 +5,9 @@
 - **SGBD:** MongoDB 8 (Docker no ambiente local; MongoDB Atlas no deploy)
 - **Aplicação:** API REST em Node.js, Express 5 e TypeScript, com o driver oficial `mongodb`; front em React, Vite e TypeScript
 - **Enunciado:** Projeto – Unidade II (BD II): Desenvolvimento de um CRUD com NoSQL
+- **Código:** https://github.com/Isaque1600/TrabalhoBD2
+- **Scripts:** [`scripts/crud.mongosh.js`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/scripts/crud.mongosh.js) (comandos CRUD no MongoDB) e [`backend/requests.http`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/backend/requests.http) (requisições CRUD à API)
+- **Sistema publicado:** front em https://trabalhobd2-frontend-rose.vercel.app e API em https://restaurante-nosql.onrender.com/api (detalhes na seção 6)
 
 ---
 
@@ -606,8 +609,8 @@ O `requests.http` foi executado contra a API publicada, trocando a variável `@a
 | 4.2 Explicar as abordagens escolhidas | seção 5 |
 | 5.1 Descrição do projeto | seção 1 |
 | 5.2 Modelagem | seção 2 |
-| 5.3 Banco criado e collections implementadas | `docker-compose.yml`, `backend/migrations/` e `backend/src/scripts/seed.ts` |
-| 5.4 Scripts com os comandos | `scripts/crud.mongosh.js` (MongoDB) e `backend/requests.http` (API) |
+| 5.3 Banco criado e collections implementadas | [`docker-compose.yml`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/docker-compose.yml), [`backend/migrations/`](https://github.com/Isaque1600/TrabalhoBD2/tree/main/backend/migrations) e [`backend/src/scripts/seed.ts`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/backend/src/scripts/seed.ts); em produção, no MongoDB Atlas (seção 6) |
+| 5.4 Scripts com os comandos | [`scripts/crud.mongosh.js`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/scripts/crud.mongosh.js) (MongoDB) e [`backend/requests.http`](https://github.com/Isaque1600/TrabalhoBD2/blob/main/backend/requests.http) (API) |
 | 5.5 Apresentação | demonstração com o `crud.mongosh.js`, o `requests.http` e o front |
 
 ### Estrutura do repositório
